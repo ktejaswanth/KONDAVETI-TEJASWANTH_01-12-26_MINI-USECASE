@@ -1,0 +1,320 @@
+"use client";
+
+import * as React from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { AlertCircle, Loader2, Sparkles, TrendingUp } from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { useRestaurant } from "@/components/layout/RestaurantContext";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select } from "@/components/ui/input";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state-views";
+
+interface ForecastResultRow {
+  id: string;
+  forecast_date: string;
+  predicted_servings: number;
+  lower_bound_servings: number | null;
+  upper_bound_servings: number | null;
+  confidence_score: number | null;
+  menu_items?: { id: string; name: string };
+}
+
+interface ForecastRecord {
+  id: string;
+  horizon_days: number;
+  model_name: string;
+  model_metrics: Record<string, unknown>;
+  insufficient_data: boolean;
+  data_points_used: number;
+  ai_summary: string | null;
+  created_at: string;
+  forecast_results: ForecastResultRow[];
+}
+
+function ForecastingContent() {
+  const { activeRestaurant } = useRestaurant();
+  const [horizonDays, setHorizonDays] = React.useState<7 | 14 | 30>(7);
+  const [forecasts, setForecasts] = React.useState<ForecastRecord[]>([]);
+  const [historicalMeals, setHistoricalMeals] = React.useState<
+    Array<{ service_date: string; quantity_sold: number }>
+  >([]);
+  const [loading, setLoading] = React.useState(true);
+  const [generating, setGenerating] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const loadData = React.useCallback(async () => {
+    if (!activeRestaurant) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/forecasting?restaurantId=${activeRestaurant.id}`, {
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to load forecasts");
+      setForecasts(json.forecasts || []);
+      setHistoricalMeals(json.historicalMeals || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error loading forecasts");
+    } finally {
+      setLoading(false);
+    }
+  }, [activeRestaurant]);
+
+  React.useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  async function handleGenerate() {
+    if (!activeRestaurant) return;
+    setGenerating(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/forecasting/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantId: activeRestaurant.id,
+          horizonDays,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to run XGBoost forecast");
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Forecast generation failed");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  const latest = forecasts[0] || null;
+
+  // Build combined historical vs predicted chart data
+  const histByDate: Record<string, number> = {};
+  for (const m of historicalMeals) {
+    histByDate[m.service_date] = (histByDate[m.service_date] || 0) + Number(m.quantity_sold || 0);
+  }
+  const historicalSeries = Object.entries(histByDate)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-14)
+    .map(([date, actual]) => ({ date, actual, predicted: null as number | null }));
+
+  const predByDate: Record<string, { predicted: number; lower: number; upper: number }> = {};
+  for (const r of latest?.forecast_results || []) {
+    if (!predByDate[r.forecast_date]) {
+      predByDate[r.forecast_date] = { predicted: 0, lower: 0, upper: 0 };
+    }
+    predByDate[r.forecast_date].predicted += Number(r.predicted_servings || 0);
+    predByDate[r.forecast_date].lower += Number(r.lower_bound_servings || 0);
+    predByDate[r.forecast_date].upper += Number(r.upper_bound_servings || 0);
+  }
+
+  const predictedSeries = Object.entries(predByDate)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, v]) => ({
+      date,
+      actual: null as number | null,
+      predicted: Math.round(v.predicted),
+      lower: Math.round(v.lower),
+      upper: Math.round(v.upper),
+    }));
+
+  const combinedChart = [...historicalSeries, ...predictedSeries];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Select
+            value={String(horizonDays)}
+            onChange={(e) => setHorizonDays(Number(e.target.value) as 7 | 14 | 30)}
+            className="w-40"
+          >
+            <option value="7">Next 7 days</option>
+            <option value="14">Next 14 days</option>
+            <option value="30">Next 30 days</option>
+          </Select>
+          <Button onClick={handleGenerate} disabled={generating}>
+            {generating ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Training XGBoost...
+              </>
+            ) : (
+              <>
+                <TrendingUp className="h-4 w-4" />
+                Recalculate Forecast
+              </>
+            )}
+          </Button>
+        </div>
+        {latest && (
+          <div className="flex items-center gap-2 text-xs text-slate-600">
+            <Badge variant="outline">{latest.model_name}</Badge>
+            <span>Training points: {latest.data_points_used}</span>
+          </div>
+        )}
+      </div>
+
+      {error && <ErrorState message={error} onRetry={loadData} />}
+
+      {loading ? (
+        <LoadingState />
+      ) : !latest ? (
+        <EmptyState
+          icon={TrendingUp}
+          title="No demand forecast generated yet"
+          description="Click 'Recalculate Forecast' to train XGBoost on your historical meal sales."
+        />
+      ) : (
+        <>
+          {latest.insufficient_data && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-semibold">Insufficient Historical Data Warning</div>
+                <p className="mt-0.5">
+                  Fewer than 14 unique service days were available in PostgreSQL. Predictions below carry wider uncertainty until more daily meal sales are logged.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-6 lg:grid-cols-12">
+            <Card className="lg:col-span-8">
+              <CardHeader>
+                <CardTitle>Historical vs Predicted Meal Demand</CardTitle>
+                <CardDescription>
+                  Total servings across all menu items with 80% prediction bounds
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="h-80">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={combinedChart}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
+                    <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
+                    <Tooltip />
+                    <Area
+                      type="monotone"
+                      dataKey="actual"
+                      name="Historical Served"
+                      stroke="#64748b"
+                      fill="#94a3b8"
+                      fillOpacity={0.2}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="predicted"
+                      name="Predicted Servings"
+                      stroke="#0f3d2e"
+                      fill="#10b981"
+                      fillOpacity={0.22}
+                      strokeWidth={2}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-4">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-emerald-600" />
+                  Model Performance & AI Summary
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                    <div className="text-[11px] text-slate-500">Validation MAE</div>
+                    <div className="text-lg font-bold text-slate-900 tabular-nums">
+                      {latest.model_metrics?.mae !== undefined
+                        ? `${latest.model_metrics.mae} srv`
+                        : "N/A"}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                    <div className="text-[11px] text-slate-500">Validation RMSE</div>
+                    <div className="text-lg font-bold text-slate-900 tabular-nums">
+                      {latest.model_metrics?.rmse !== undefined
+                        ? `${latest.model_metrics.rmse} srv`
+                        : "N/A"}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs leading-relaxed text-slate-600 whitespace-pre-line">
+                  {latest.ai_summary || "No narrative summary generated."}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Dish-Level Daily Predictions (Next {latest.horizon_days} Days)</CardTitle>
+            </CardHeader>
+            <CardContent className="overflow-x-auto max-h-96">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Menu Item</th>
+                    <th className="py-2 pr-3">Predicted Servings</th>
+                    <th className="py-2 pr-3">80% Interval</th>
+                    <th className="py-2">Confidence</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#eef2ef]">
+                  {(latest.forecast_results || []).slice(0, 60).map((r) => (
+                    <tr key={r.id}>
+                      <td className="py-2 pr-3 text-xs text-slate-600">{r.forecast_date}</td>
+                      <td className="py-2 pr-3 font-medium text-slate-900">
+                        {r.menu_items?.name || "Menu Item"}
+                      </td>
+                      <td className="py-2 pr-3 font-semibold tabular-nums">
+                        {Math.round(r.predicted_servings)}
+                      </td>
+                      <td className="py-2 pr-3 text-xs text-slate-500 tabular-nums">
+                        {r.lower_bound_servings !== null
+                          ? `${Math.round(r.lower_bound_servings)} – ${Math.round(r.upper_bound_servings || 0)}`
+                          : "—"}
+                      </td>
+                      <td className="py-2">
+                        <Badge variant="outline">
+                          {r.confidence_score ? `${Math.round(r.confidence_score * 100)}%` : "—"}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function ForecastingPage() {
+  return (
+    <AppShell
+      title="AI Demand Forecasting"
+      subtitle="XGBoost meal demand modeling with Gemini executive interpretation"
+    >
+      <ForecastingContent />
+    </AppShell>
+  );
+}
