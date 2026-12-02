@@ -94,7 +94,7 @@ function CreateRestaurantOnboarding({
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-[#0f3d2e]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-[#1e1b4b]">
               <Building2 className="h-5 w-5" />
             </div>
             <div>
@@ -216,11 +216,11 @@ function ShellInner({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-white border-r border-[#e2e8e4]">
-      <div className="flex items-center gap-2.5 px-4 py-4 border-b border-[#eef2ef]">
+    <div className="flex h-full flex-col bg-white border-r border-[#e2e8f0]">
+      <div className="flex items-center gap-2.5 px-4 py-4 border-b border-[#e2e8f0]">
         <BrandLogo className="h-8 w-8 shrink-0" />
         <div className="min-w-0">
-          <div className="text-sm font-bold tracking-tight text-[#0f3d2e]">
+          <div className="text-sm font-bold tracking-tight text-[#1e1b4b]">
             TrayTrack
           </div>
           <div className="text-[11px] text-slate-500 truncate">
@@ -230,7 +230,7 @@ function ShellInner({
       </div>
 
       {restaurants.length > 0 && (
-        <div className="px-3 py-3 border-b border-[#eef2ef]">
+        <div className="px-3 py-3 border-b border-[#e2e8f0]">
           <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             Active Restaurant
           </label>
@@ -268,14 +268,14 @@ function ShellInner({
               className={cn(
                 "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors",
                 active
-                  ? "bg-[#0f3d2e] text-white"
-                  : "text-slate-600 hover:bg-[#f1f5f3] hover:text-[#0f3d2e]"
+                  ? "bg-[#1e1b4b] text-white"
+                  : "text-slate-600 hover:bg-[#eef2ff] hover:text-[#1e1b4b]"
               )}
             >
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0",
-                  active ? "text-emerald-300" : "text-slate-400"
+                  active ? "text-sky-300" : "text-slate-400"
                 )}
               />
               <span className="truncate">{item.label}</span>
@@ -284,11 +284,11 @@ function ShellInner({
         })}
       </nav>
 
-      <div className="border-t border-[#eef2ef] p-2.5 space-y-1">
+      <div className="border-t border-[#e2e8f0] p-2.5 space-y-1">
         <Link
           href="/notifications"
           onClick={() => setMobileOpen(false)}
-          className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#f1f5f3]"
+          className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#eef2ff]"
         >
           <span className="flex items-center gap-2">
             <Bell className="h-3.5 w-3.5 text-slate-400" />
@@ -303,7 +303,7 @@ function ShellInner({
         <Link
           href="/profile"
           onClick={() => setMobileOpen(false)}
-          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#f1f5f3]"
+          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#eef2ff]"
         >
           <User className="h-3.5 w-3.5 text-slate-400" />
           Profile
@@ -311,7 +311,7 @@ function ShellInner({
         <Link
           href="/help"
           onClick={() => setMobileOpen(false)}
-          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#f1f5f3]"
+          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#eef2ff]"
         >
           <HelpCircle className="h-3.5 w-3.5 text-slate-400" />
           Help & Docs
@@ -329,7 +329,7 @@ function ShellInner({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#f6f8f7]">
+    <div className="flex min-h-screen bg-[#f5f7fa]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen">
         {sidebarContent}
@@ -358,13 +358,13 @@ function ShellInner({
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 border-b border-[#e2e8e4] bg-white/95 backdrop-blur-xs px-4 sm:px-6 py-3.5">
+        <header className="sticky top-0 z-30 border-b border-[#e2e8f0] bg-white/95 backdrop-blur-xs px-4 sm:px-6 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden rounded-lg border border-[#e2e8e4] p-2 text-slate-700 hover:bg-slate-50"
+                className="lg:hidden rounded-lg border border-[#e2e8f0] p-2 text-slate-700 hover:bg-slate-50"
                 aria-label="Open menu"
               >
                 <Menu className="h-4 w-4" />
@@ -389,7 +389,7 @@ function ShellInner({
                     disabled={seeding}
                     title="Populate starter 28-day records into PostgreSQL for ML evaluation"
                   >
-                    <Database className="h-3.5 w-3.5 text-emerald-600" />
+                    <Database className="h-3.5 w-3.5 text-sky-600" />
                     {seeding ? "Loading..." : "Load Starter Data"}
                   </Button>
                 )}
@@ -397,7 +397,7 @@ function ShellInner({
             </div>
           </div>
           {seedMessage && (
-            <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-[#0f3d2e]">
+            <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs text-[#1e1b4b]">
               {seedMessage}
             </div>
           )}

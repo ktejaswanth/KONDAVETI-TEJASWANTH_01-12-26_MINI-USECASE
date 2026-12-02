@@ -177,7 +177,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#e2e8e4] bg-white p-1">
+        <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#e2e8f0] bg-white p-1">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -188,7 +188,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
                   active
-                    ? "bg-[#0f3d2e] text-white"
+                    ? "bg-[#1e1b4b] text-white"
                     : "text-slate-600 hover:bg-slate-100"
                 )}
               >
@@ -215,7 +215,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
       </div>
 
       {banner && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#0f3d2e]">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#1e1b4b]">
           {banner}
         </div>
       )}
@@ -234,14 +234,14 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
           <CardContent className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#e2e8e4] text-slate-500">
+                <tr className="border-b border-[#e2e8f0] text-slate-500">
                   <th className="py-2 pr-3">Dish</th>
                   <th className="py-2 pr-3">Selling Price</th>
                   <th className="py-2 pr-3">Cost / Serving</th>
                   <th className="py-2">Gross Margin</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#eef2ef]">
+              <tbody className="divide-y divide-[#e2e8f0]">
                 {menuItems.map((m) => (
                   <tr key={m.id}>
                     <td className="py-2 pr-3 font-medium text-slate-900">{m.name}</td>
@@ -293,7 +293,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
           <Card>
             <CardContent className="p-4">
               <div className="text-xs text-slate-500">Top Loss Dish (30d)</div>
-              <div className="mt-1 text-lg font-bold text-[#0f3d2e] truncate">
+              <div className="mt-1 text-lg font-bold text-[#1e1b4b] truncate">
                 {analytics.charts.mostWastedDishes[0]?.name || "None"}
               </div>
               <div className="mt-1 text-[11px] text-slate-500">
@@ -341,7 +341,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
-                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#f8faf9] p-2.5 border border-[#e2e8e4] tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#f8fafc] p-2.5 border border-[#e2e8f0] tabular-nums">
                     <div>
                       <div className="text-slate-500">Actual</div>
                       <div className="font-semibold text-slate-900">
@@ -360,12 +360,12 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
                     </div>
                   </div>
                   <p className="text-slate-700">{a.explanation}</p>
-                  <div className="rounded-lg bg-emerald-50/70 p-2.5 text-[#0f3d2e]">
+                  <div className="rounded-lg bg-emerald-50/70 p-2.5 text-[#1e1b4b]">
                     <span className="font-semibold">Suggested investigation: </span>
                     {a.suggested_investigation}
                   </div>
                   {a.status === "open" && (
-                    <div className="flex items-center gap-2 pt-2 border-t border-[#eef2ef]">
+                    <div className="flex items-center gap-2 pt-2 border-t border-[#e2e8f0]">
                       <Button
                         size="sm"
                         variant="outline"
@@ -418,7 +418,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
               </CardHeader>
               <CardContent className="space-y-2.5 text-xs">
                 <p className="text-slate-600">{rec.description}</p>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-[#0f3d2e]">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-[#1e1b4b]">
                   <span className="font-semibold">Recommended action: </span>
                   {rec.recommendation}
                 </div>

@@ -193,7 +193,7 @@ function InventoryContent() {
   return (
     <div className="space-y-6">
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#0f3d2e]">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#1e1b4b]">
           {notice}
         </div>
       )}
@@ -305,7 +305,7 @@ function InventoryContent() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
+                    <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
                       <th className="py-2 pr-3">Ingredient</th>
                       <th className="py-2 pr-3">On Hand / Incoming</th>
                       <th className="py-2 pr-3">Expected Usage</th>
@@ -315,7 +315,7 @@ function InventoryContent() {
                       <th className="py-2"></th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#eef2ef]">
+                  <tbody className="divide-y divide-[#e2e8f0]">
                     {rows.map((r) => (
                       <tr key={r.id}>
                         <td className="py-2.5 pr-3">
@@ -344,7 +344,7 @@ function InventoryContent() {
                             ? `${r.prediction.daysRemaining}d`
                             : "—"}
                         </td>
-                        <td className="py-2.5 pr-3 tabular-nums font-semibold text-[#0f3d2e]">
+                        <td className="py-2.5 pr-3 tabular-nums font-semibold text-[#1e1b4b]">
                           {r.prediction.suggestedReplenishment > 0
                             ? `${formatNumber(r.prediction.suggestedReplenishment, 2)} ${r.ingredient.unit} (${formatCurrency(r.prediction.estimatedOrderCost, activeRestaurant?.currency)})`
                             : "0"}
@@ -391,7 +391,7 @@ function InventoryContent() {
       {riskAnalysis && (
         <Card className="border-emerald-200 bg-emerald-50/30">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[#0f3d2e]">
+            <CardTitle className="flex items-center gap-2 text-[#1e1b4b]">
               <Sparkles className="h-4 w-4 text-emerald-600" />
               Gemini Inventory Risk & Menu Dependency Analysis
             </CardTitle>
@@ -399,7 +399,7 @@ function InventoryContent() {
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-2">
             {riskAnalysis.atRiskItems.map((item, idx) => (
-              <div key={idx} className="rounded-lg border border-[#e2e8e4] bg-white p-3.5 text-xs space-y-1.5">
+              <div key={idx} className="rounded-lg border border-[#e2e8f0] bg-white p-3.5 text-xs space-y-1.5">
                 <div className="font-semibold text-slate-900">{item.ingredientName}</div>
                 <p className="text-slate-600">{item.whyAtRisk}</p>
                 <div className="text-slate-700">
@@ -423,7 +423,7 @@ function InventoryContent() {
           {transactions.length === 0 ? (
             <p className="text-xs text-slate-500">No inventory movements recorded yet.</p>
           ) : (
-            <div className="divide-y divide-[#eef2ef]">
+            <div className="divide-y divide-[#e2e8f0]">
               {transactions.slice(0, 12).map((tx) => (
                 <div key={tx.id} className="flex items-center justify-between py-2 text-xs">
                   <div>

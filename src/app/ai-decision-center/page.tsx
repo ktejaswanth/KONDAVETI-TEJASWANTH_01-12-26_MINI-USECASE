@@ -162,10 +162,10 @@ function DecisionCenterContent() {
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#0f3d2e]/20 bg-white">
+      <Card className="border-[#1e1b4b]/20 bg-white">
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0f3d2e]">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#1e1b4b]">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               Approval-Gated Operational Governance
             </div>
@@ -207,7 +207,7 @@ function DecisionCenterContent() {
 
             return (
               <div key={sec.key} className="space-y-3">
-                <h2 className="text-sm font-semibold text-[#0f3d2e]">{sec.label}</h2>
+                <h2 className="text-sm font-semibold text-[#1e1b4b]">{sec.label}</h2>
                 <div className="grid gap-4 md:grid-cols-2">
                   {items.map((rec) => (
                     <Card key={rec.id}>
@@ -247,7 +247,7 @@ function DecisionCenterContent() {
                       </CardHeader>
                       <CardContent className="space-y-3 text-xs">
                         <p className="text-slate-600">{rec.description}</p>
-                        <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                        <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
                           <div className="font-semibold text-slate-900">Recommendation</div>
                           <p className="mt-0.5 text-slate-700">{rec.recommendation}</p>
                         </div>
@@ -270,7 +270,7 @@ function DecisionCenterContent() {
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#eef2ef]">
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#e2e8f0]">
                           <Button
                             size="sm"
                             variant="emerald"
@@ -409,7 +409,7 @@ function DecisionCenterContent() {
           {logs.length === 0 ? (
             <p className="text-xs text-slate-500">No decisions recorded yet.</p>
           ) : (
-            <div className="divide-y divide-[#eef2ef]">
+            <div className="divide-y divide-[#e2e8f0]">
               {logs.map((log) => (
                 <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
                   <div>

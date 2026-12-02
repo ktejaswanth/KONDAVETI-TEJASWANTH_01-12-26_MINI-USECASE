@@ -7,7 +7,7 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-emerald-200 bg-emerald-50 text-[#0f3d2e]",
+        default: "border-sky-200 bg-sky-50 text-[#1e1b4b]",
         secondary: "border-slate-200 bg-slate-100 text-slate-700",
         success: "border-emerald-200 bg-emerald-50 text-emerald-700",
         warning: "border-amber-200 bg-amber-50 text-amber-800",

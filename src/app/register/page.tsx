@@ -80,18 +80,18 @@ export default function RegisterPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#0f3d2e] bg-cover bg-center px-4 py-12"
+      className="relative flex min-h-screen items-center justify-center bg-[#1e1b4b] bg-cover bg-center px-4 py-12"
       style={{ backgroundImage: "url('/images/login-wallpaper.jpg')" }}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[#082219]/45 backdrop-blur-[2px]"
+        className="pointer-events-none absolute inset-0 bg-[#0f0d2e]/45 backdrop-blur-[2px]"
         aria-hidden="true"
       />
       <Card className="relative z-10 w-full max-w-md border-white/40 bg-white/95 backdrop-blur-md shadow-2xl">
         <CardHeader className="space-y-2 text-center items-center">
           <Link href="/" className="flex items-center gap-2">
             <BrandLogo className="h-9 w-9" />
-            <span className="text-lg font-bold text-[#0f3d2e]">TrayTrack</span>
+            <span className="text-lg font-bold text-[#1e1b4b]">TrayTrack</span>
           </Link>
           <CardTitle className="text-xl">
             {verificationSent ? "Verify your email address" : "Create your account"}
@@ -105,7 +105,7 @@ export default function RegisterPage() {
         <CardContent>
           {verificationSent ? (
             <div className="space-y-4 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-[#0f3d2e]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-[#1e1b4b]">
                 <MailCheck className="h-6 w-6" />
               </div>
               <div className="space-y-1.5 text-xs text-slate-600 leading-relaxed">
@@ -188,7 +188,7 @@ export default function RegisterPage() {
           )}
           <p className="mt-5 text-center text-xs text-slate-500">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-[#0f3d2e] hover:underline">
+            <Link href="/login" className="font-medium text-[#1e1b4b] hover:underline">
               Sign in
             </Link>
           </p>

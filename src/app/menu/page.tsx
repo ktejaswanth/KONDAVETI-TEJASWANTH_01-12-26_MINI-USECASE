@@ -247,7 +247,7 @@ function MenuContent() {
               </Button>
             </form>
 
-            <form onSubmit={handleAddMenuItem} className="space-y-3 border-t border-[#eef2ef] pt-3">
+            <form onSubmit={handleAddMenuItem} className="space-y-3 border-t border-[#e2e8f0] pt-3">
               <div className="grid grid-cols-3 gap-2">
                 <Input
                   required
@@ -376,7 +376,7 @@ function MenuContent() {
             <CardContent className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
+                  <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
                     <th className="py-2 pr-3">Dish</th>
                     <th className="py-2 pr-3">Price</th>
                     <th className="py-2 pr-3">Recipe Cost</th>
@@ -384,7 +384,7 @@ function MenuContent() {
                     <th className="py-2"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#eef2ef]">
+                <tbody className="divide-y divide-[#e2e8f0]">
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td className="py-2.5 pr-3">
@@ -436,7 +436,7 @@ function MenuContent() {
             <CardHeader>
               <CardTitle>Recent Daily Meal Logs</CardTitle>
             </CardHeader>
-            <CardContent className="max-h-80 overflow-y-auto divide-y divide-[#eef2ef]">
+            <CardContent className="max-h-80 overflow-y-auto divide-y divide-[#e2e8f0]">
               {recentMeals.slice(0, 15).map((m) => (
                 <div key={m.id} className="flex items-center justify-between py-2 text-xs">
                   <div>

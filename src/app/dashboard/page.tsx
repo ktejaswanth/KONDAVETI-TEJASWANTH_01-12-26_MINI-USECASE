@@ -81,7 +81,7 @@ interface AnalyticsResponse {
   }>;
 }
 
-const PIE_COLORS = ["#0f3d2e", "#10b981", "#34d399", "#64748b", "#d97706", "#059669"];
+const PIE_COLORS = ["#1e1b4b", "#0ea5e9", "#38bdf8", "#64748b", "#d97706", "#0284c7"];
 
 function OverviewContent() {
   const { activeRestaurant } = useRestaurant();
@@ -235,7 +235,7 @@ function OverviewContent() {
             <Card>
               <CardContent className="p-4">
                 <div className="text-xs font-medium text-slate-500">Inventory Health</div>
-                <div className="mt-1.5 text-2xl font-bold text-[#0f3d2e] tabular-nums">
+                <div className="mt-1.5 text-2xl font-bold text-[#1e1b4b] tabular-nums">
                   {data.kpis.inventoryHealthPct}%
                 </div>
                 <div className="mt-1 text-[11px] text-slate-500">
@@ -263,7 +263,7 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={data.charts.wasteTrend}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
                       <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
                       <Tooltip />
@@ -271,8 +271,8 @@ function OverviewContent() {
                         type="monotone"
                         dataKey="wasteKg"
                         name="Waste (kg)"
-                        stroke="#0f3d2e"
-                        fill="#10b981"
+                        stroke="#1e1b4b"
+                        fill="#0ea5e9"
                         fillOpacity={0.18}
                         strokeWidth={2}
                       />
@@ -331,7 +331,7 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.charts.mostWastedDishes} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" horizontal={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "#64748b" }} />
                       <YAxis
                         type="category"
@@ -340,7 +340,7 @@ function OverviewContent() {
                         tick={{ fontSize: 11, fill: "#334155" }}
                       />
                       <Tooltip />
-                      <Bar dataKey="wasteKg" name="Waste (kg)" fill="#0f3d2e" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="wasteKg" name="Waste (kg)" fill="#1e1b4b" radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -363,12 +363,12 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.charts.actualDemand.slice(-14)}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
                       <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
                       <Tooltip />
                       <Bar dataKey="prepared" name="Prepared" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="served" name="Served" fill="#10b981" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="served" name="Served" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -395,7 +395,7 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.charts.ingredientConsumption} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" horizontal={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "#64748b" }} />
                       <YAxis
                         type="category"
@@ -407,7 +407,7 @@ function OverviewContent() {
                       <Bar
                         dataKey="consumedQty"
                         name="Consumed Qty"
-                        fill="#10b981"
+                        fill="#0ea5e9"
                         radius={[0, 4, 4, 0]}
                       />
                     </BarChart>
@@ -432,7 +432,7 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={data.charts.predictedDemand}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
                       <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
                       <Tooltip />
@@ -440,8 +440,8 @@ function OverviewContent() {
                         type="monotone"
                         dataKey="predictedServings"
                         name="Predicted Servings"
-                        stroke="#059669"
-                        fill="#10b981"
+                        stroke="#0284c7"
+                        fill="#0ea5e9"
                         fillOpacity={0.2}
                         strokeWidth={2}
                       />
@@ -471,7 +471,7 @@ function OverviewContent() {
               </CardHeader>
               <CardContent>
                 {data.pendingRecommendations.length === 0 ? (
-                  <div className="flex items-center justify-between rounded-lg border border-[#e2e8e4] bg-[#f8faf9] p-4 text-xs text-slate-600">
+                  <div className="flex items-center justify-between rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-4 text-xs text-slate-600">
                     <span className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                       No pending recommendations right now. Generate new insights from AI Insights.
@@ -483,7 +483,7 @@ function OverviewContent() {
                     </Link>
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#eef2ef]">
+                  <div className="divide-y divide-[#e2e8f0]">
                     {data.pendingRecommendations.map((rec) => (
                       <div
                         key={rec.id}
@@ -528,7 +528,7 @@ function OverviewContent() {
                 {!data.recentActivity || data.recentActivity.length === 0 ? (
                   <p className="text-xs text-slate-500">No recent waste activity logged.</p>
                 ) : (
-                  <div className="divide-y divide-[#eef2ef]">
+                  <div className="divide-y divide-[#e2e8f0]">
                     {data.recentActivity.map((act) => (
                       <div key={act.id} className="flex items-center justify-between py-2.5 text-xs">
                         <div>

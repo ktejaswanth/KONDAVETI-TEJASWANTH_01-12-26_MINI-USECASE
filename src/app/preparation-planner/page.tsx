@@ -231,7 +231,7 @@ function PrepPlannerContent() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
+                    <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
                       <th className="py-2 pr-2">Done</th>
                       <th className="py-2 pr-3">Menu Item</th>
                       <th className="py-2 pr-3">Predicted</th>
@@ -241,7 +241,7 @@ function PrepPlannerContent() {
                       <th className="py-2">Risk</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#eef2ef]">
+                  <tbody className="divide-y divide-[#e2e8f0]">
                     {(activePlan.preparation_plan_items || []).map((item) => (
                       <tr key={item.id}>
                         <td className="py-2.5 pr-2">
@@ -249,7 +249,7 @@ function PrepPlannerContent() {
                             type="checkbox"
                             checked={item.is_checked}
                             onChange={(e) => handleToggle(item.id, e.target.checked)}
-                            className="h-4 w-4 accent-[#0f3d2e] cursor-pointer"
+                            className="h-4 w-4 accent-[#1e1b4b] cursor-pointer"
                           />
                         </td>
                         <td className="py-2.5 pr-3 font-medium text-slate-900">
@@ -258,7 +258,7 @@ function PrepPlannerContent() {
                         <td className="py-2.5 pr-3 tabular-nums text-xs">
                           {Math.round(item.predicted_demand_servings)}
                         </td>
-                        <td className="py-2.5 pr-3 font-bold text-[#0f3d2e] tabular-nums">
+                        <td className="py-2.5 pr-3 font-bold text-[#1e1b4b] tabular-nums">
                           {item.recommended_prep_servings}
                         </td>
                         <td className="py-2.5 pr-3">
@@ -329,7 +329,7 @@ function PrepPlannerContent() {
                   Generate or refresh a plan to view live ingredient shortfalls against stock.
                 </p>
               ) : (
-                <div className="divide-y divide-[#eef2ef]">
+                <div className="divide-y divide-[#e2e8f0]">
                   {ingredientReqs.map((req) => (
                     <div key={req.ingredient_id} className="py-2.5 text-xs flex justify-between">
                       <div>

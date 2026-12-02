@@ -57,13 +57,13 @@ export function DataTable<TData extends RowData>({
         />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-[#e2e8e4]">
+      <div className="overflow-x-auto rounded-lg border border-[#e2e8f0]">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr
                 key={headerGroup.id}
-                className="border-b border-[#e2e8e4] bg-[#f8faf9] text-xs font-medium text-slate-600"
+                className="border-b border-[#e2e8f0] bg-[#f8fafc] text-xs font-medium text-slate-600"
               >
                 {headerGroup.headers.map((header) => (
                   <th key={header.id} className="px-4 py-2.5">
@@ -87,7 +87,7 @@ export function DataTable<TData extends RowData>({
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-[#eef2ef] bg-white">
+          <tbody className="divide-y divide-[#e2e8f0] bg-white">
             {table.getRowModel().rows.length === 0 ? (
               <tr>
                 <td
