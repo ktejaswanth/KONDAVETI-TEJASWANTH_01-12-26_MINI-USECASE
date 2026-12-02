@@ -1,9 +1,9 @@
 import { z } from "zod";
 import {
   enforceGeminiRateLimit,
+  generateContentWithModelFallback,
   getGeminiClient,
   parseAndValidateGeminiJson,
-  withGeminiTimeout,
 } from "@/lib/gemini/client";
 import { TRAYTRACK_SYSTEM_PROMPT } from "@/lib/gemini/prompts";
 
@@ -45,34 +45,33 @@ Return strictly valid JSON:
   "uncertainty_notes": "Explain visual occlusions, lighting, and explicitly note that physical weight cannot be accurately measured from a 2D image without a calibrated scale."
 }`;
 
-  const response = await withGeminiTimeout(
-    client.models.generateContent({
-      model: defaultModel,
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              inlineData: {
-                mimeType: params.mimeType,
-                data: params.imageBase64,
-              },
+  const { response } = await generateContentWithModelFallback({
+    client,
+    preferredModels: [defaultModel],
+    contents: [
+      {
+        role: "user",
+        parts: [
+          {
+            inlineData: {
+              mimeType: params.mimeType,
+              data: params.imageBase64,
             },
-            {
-              text: "Identify the visible leftover food categories and estimate the visible leftover proportion on the plate/tray.",
-            },
-          ],
-        },
-      ],
-      config: {
-        systemInstruction,
-        responseMimeType: "application/json",
-        temperature: 0.1,
-        maxOutputTokens,
+          },
+          {
+            text: "Identify the visible leftover food categories and estimate the visible leftover proportion on the plate/tray.",
+          },
+        ],
       },
-    }),
-    timeoutMs
-  );
+    ],
+    config: {
+      systemInstruction,
+      responseMimeType: "application/json",
+      temperature: 0.1,
+      maxOutputTokens,
+    },
+    timeoutMs,
+  });
 
   return parseAndValidateGeminiJson(
     response.text || "",

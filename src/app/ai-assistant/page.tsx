@@ -220,7 +220,9 @@ function AssistantContent() {
               prev.map((m) =>
                 m.id === tempAiId
                   ? {
-                      ...payload.message,
+                      ...m,
+                      ...(payload.message || {}),
+                      content: payload.message?.content || m.content,
                       tool_calls: payload.toolCallsExecuted,
                     }
                   : m
