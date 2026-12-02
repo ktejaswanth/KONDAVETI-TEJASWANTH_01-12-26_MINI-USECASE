@@ -25,15 +25,17 @@ interface ConversationItem {
   updated_at: string;
 }
 
+interface ToolExecutionCard {
+  name: string;
+  args: Record<string, unknown>;
+  resultSummary: Record<string, unknown>;
+}
+
 interface MessageItem {
   id: string;
   role: "user" | "assistant";
   content: string;
-  tool_calls?: Array<{
-    name: string;
-    args: Record<string, unknown>;
-    resultSummary: Record<string, unknown>;
-  }>;
+  tool_calls?: ToolExecutionCard[];
   model_id?: string | null;
   created_at?: string;
 }
@@ -46,6 +48,54 @@ const SUGGESTED_QUESTIONS = [
   "Compare this week's waste with last week's.",
   "Generate a summary of restaurant performance.",
 ];
+
+function ToolResultCard({ tc }: { tc: ToolExecutionCard }) {
+  const summary = tc.resultSummary || {};
+  const topDishes = Array.isArray(summary.topWastedDishes)
+    ? (summary.topWastedDishes as Array<{ dish: string; wasteKg: number; wasteCost: number }>)
+    : null;
+
+  const scalarMetrics = Object.entries(summary)
+    .filter(
+      ([k, v]) =>
+        (typeof v === "number" || typeof v === "string") &&
+        k !== "available" &&
+        k !== "forecastId"
+    )
+    .slice(0, 4);
+
+  return (
+    <div className="rounded-lg border border-[#d5ddd8] bg-white p-2.5 text-[11px] space-y-2">
+      <div className="flex items-center justify-between">
+        <Badge variant="secondary" className="text-[10px]">
+          <Wrench className="h-3 w-3 text-emerald-700" />
+          {tc.name}
+        </Badge>
+        <span className="text-[10px] text-slate-400">Authorized DB Data</span>
+      </div>
+      {scalarMetrics.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {scalarMetrics.map(([k, v]) => (
+            <div key={k} className="rounded bg-[#f8faf9] px-2 py-1 border border-[#eef2ef]">
+              <div className="text-[10px] text-slate-500 truncate">{k}</div>
+              <div className="font-semibold text-slate-900 tabular-nums">{String(v)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {topDishes && topDishes.length > 0 && (
+        <div className="space-y-1">
+          {topDishes.slice(0, 4).map((d, i) => (
+            <div key={i} className="flex items-center justify-between text-slate-700">
+              <span className="truncate pr-2">{d.dish}</span>
+              <span className="font-semibold tabular-nums">{d.wasteKg} kg</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function AssistantContent() {
   const { activeRestaurant } = useRestaurant();
@@ -81,7 +131,13 @@ function AssistantContent() {
   );
 
   React.useEffect(() => {
-    loadConversations(undefined);
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadConversations(undefined);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadConversations]);
 
   function startNewConversation() {
@@ -109,8 +165,8 @@ function AssistantContent() {
     setError(null);
     setInput("");
 
-    const tempUserId = `u-${Date.now()}`;
-    const tempAiId = `a-${Date.now()}`;
+    const tempUserId = `u-${crypto.randomUUID()}`;
+    const tempAiId = `a-${crypto.randomUUID()}`;
 
     setMessages((prev) => [
       ...prev,
@@ -192,7 +248,6 @@ function AssistantContent() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-12 h-[calc(100vh-11rem)] min-h-[540px]">
-      {/* Conversation Sidebar */}
       <Card className="lg:col-span-3 flex flex-col overflow-hidden">
         <div className="p-3 border-b border-[#e2e8e4]">
           <Button onClick={startNewConversation} size="sm" className="w-full">
@@ -238,7 +293,6 @@ function AssistantContent() {
         </div>
       </Card>
 
-      {/* Main Chat Panel */}
       <Card className="lg:col-span-9 flex flex-col overflow-hidden">
         <CardContent className="flex-1 overflow-y-auto p-5 space-y-4">
           {messages.length === 0 ? (
@@ -278,7 +332,7 @@ function AssistantContent() {
               >
                 <div
                   className={cn(
-                    "max-w-3xl rounded-2xl px-4 py-3 text-sm leading-relaxed",
+                    "max-w-3xl rounded-2xl px-4 py-3 text-sm leading-relaxed space-y-3",
                     m.role === "user"
                       ? "bg-[#0f3d2e] text-white"
                       : "border border-[#e2e8e4] bg-[#f8faf9] text-slate-900"
@@ -294,12 +348,9 @@ function AssistantContent() {
                   )}
 
                   {m.role === "assistant" && m.tool_calls && m.tool_calls.length > 0 && (
-                    <div className="mt-3 pt-2.5 border-t border-[#e2e8e4] flex flex-wrap gap-1.5">
+                    <div className="pt-2 border-t border-[#e2e8e4] space-y-2">
                       {m.tool_calls.map((tc, idx) => (
-                        <Badge key={idx} variant="secondary" className="text-[10px]">
-                          <Wrench className="h-3 w-3 text-emerald-700" />
-                          {tc.name}
-                        </Badge>
+                        <ToolResultCard key={idx} tc={tc} />
                       ))}
                     </div>
                   )}

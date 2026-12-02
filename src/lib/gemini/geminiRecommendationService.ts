@@ -68,3 +68,42 @@ ${JSON.stringify(params.anomaliesData, null, 2)}`;
 
   return data.recommendations;
 }
+
+const inventoryRiskSchema = z.object({
+  summary: z.string().min(10).max(2000),
+  atRiskItems: z
+    .array(
+      z.object({
+        ingredientName: z.string(),
+        whyAtRisk: z.string(),
+        dependentDishes: z.array(z.string()),
+        operationalImpact: z.string(),
+      })
+    )
+    .max(10),
+});
+
+export async function explainInventoryRiskWithGemini(params: {
+  restaurantId: string;
+  userId: string;
+  inventoryPredictions: unknown[];
+  menuDependencies: unknown[];
+}) {
+  const prompt = `Explain why at-risk ingredients require replenishment, which menu items depend on them, and what operational impact may occur if stock runs out. Never invent stock quantities or purchase amounts.
+
+INVENTORY PREDICTIONS:
+${JSON.stringify(params.inventoryPredictions, null, 2)}
+
+MENU RECIPE DEPENDENCIES:
+${JSON.stringify(params.menuDependencies, null, 2)}`;
+
+  const { data } = await generateStructuredGeminiResponse({
+    restaurantId: params.restaurantId,
+    userId: params.userId,
+    systemInstruction: `${TRAYTRACK_SYSTEM_PROMPT}\nReturn JSON: { "summary": "string", "atRiskItems": [{ "ingredientName": "string", "whyAtRisk": "string", "dependentDishes": ["string"], "operationalImpact": "string" }] }`,
+    prompt,
+    schema: inventoryRiskSchema,
+  });
+
+  return data;
+}

@@ -31,7 +31,7 @@ export async function analyzeFoodWasteImageWithGemini(params: {
   imageBase64: string;
   mimeType: string;
 }): Promise<GeminiVisionSummary> {
-  enforceGeminiRateLimit(params.restaurantId, params.userId);
+  await enforceGeminiRateLimit(params.restaurantId, params.userId);
   const { client, defaultModel, timeoutMs, maxOutputTokens } = getGeminiClient();
 
   const systemInstruction = `${TRAYTRACK_SYSTEM_PROMPT}

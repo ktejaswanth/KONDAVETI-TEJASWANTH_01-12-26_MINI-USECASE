@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { handleApiError } from "@/lib/api/response";
 import { requireRestaurantContext } from "@/lib/supabase/server";
+
+const updateAnomalySchema = z.object({
+  restaurantId: z.string().uuid().optional(),
+  anomalyId: z.string().uuid(),
+  status: z.enum(["open", "acknowledged", "resolved", "dismissed"]),
+});
 
 export async function GET(req: NextRequest) {
   try {
@@ -37,6 +44,30 @@ export async function GET(req: NextRequest) {
       recommendations: recommendations || [],
       anomalies: anomalies || [],
     });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = updateAnomalySchema.parse(await req.json());
+    const ctx = await requireRestaurantContext(body.restaurantId, [
+      "owner",
+      "manager",
+      "chef",
+    ]);
+
+    const { data, error } = await ctx.supabase
+      .from("anomaly_events")
+      .update({ status: body.status })
+      .eq("id", body.anomalyId)
+      .eq("restaurant_id", ctx.restaurantId)
+      .select("*")
+      .single();
+
+    if (error) throw error;
+    return NextResponse.json({ anomaly: data });
   } catch (err) {
     return handleApiError(err);
   }

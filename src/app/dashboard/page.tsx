@@ -60,6 +60,7 @@ interface AnalyticsResponse {
     mostWastedDishes: Array<{ name: string; wasteKg: number; cost: number }>;
     actualDemand: Array<{ date: string; served: number; prepared: number }>;
     predictedDemand: Array<{ date: string; predictedServings: number }>;
+    ingredientConsumption?: Array<{ name: string; unit: string; consumedQty: number }>;
   };
   pendingRecommendations: Array<{
     id: string;
@@ -69,6 +70,14 @@ interface AnalyticsResponse {
     recommendation: string;
     estimated_impact: string;
     created_at: string;
+  }>;
+  recentActivity?: Array<{
+    id: string;
+    type: string;
+    label: string;
+    quantityKg: number;
+    cost: number;
+    recordedAt: string;
   }>;
 }
 
@@ -83,7 +92,6 @@ function OverviewContent() {
 
   const fetchAnalytics = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
     setError(null);
     try {
       const res = await fetch(
@@ -101,7 +109,13 @@ function OverviewContent() {
   }, [activeRestaurant, days]);
 
   React.useEffect(() => {
-    fetchAnalytics();
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await fetchAnalytics();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [fetchAnalytics]);
 
   useRestaurantRealtime(
@@ -362,64 +376,180 @@ function OverviewContent() {
             </Card>
           </div>
 
-          {/* Pending AI Decision Center Queue */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>AI Decision Center Queue</CardTitle>
+          {/* Ingredient Consumption & Predicted Demand Charts */}
+          <div className="grid gap-5 lg:grid-cols-12">
+            <Card className="lg:col-span-6">
+              <CardHeader>
+                <CardTitle>Ingredient Consumption</CardTitle>
                 <CardDescription>
-                  Recommendations awaiting manager review — nothing is auto-applied without approval
+                  Estimated ingredient usage across prepared meals in the selected window
                 </CardDescription>
-              </div>
-              <Link href="/ai-decision-center">
-                <Button variant="outline" size="sm">
-                  Open Decision Center
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </CardHeader>
-            <CardContent>
-              {data.pendingRecommendations.length === 0 ? (
-                <div className="flex items-center justify-between rounded-lg border border-[#e2e8e4] bg-[#f8faf9] p-4 text-xs text-slate-600">
-                  <span className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    No pending recommendations right now. Generate new insights from AI Insights.
-                  </span>
-                  <Link href="/ai-insights">
-                    <Button size="sm" variant="secondary">
-                      Run AI Insights
-                    </Button>
-                  </Link>
+              </CardHeader>
+              <CardContent className="h-72">
+                {!data.charts.ingredientConsumption ||
+                data.charts.ingredientConsumption.length === 0 ? (
+                  <EmptyState
+                    title="No recipe consumption data"
+                    description="Link ingredients to menu items and log meal counts to track usage."
+                  />
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.charts.ingredientConsumption} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" horizontal={false} />
+                      <XAxis type="number" tick={{ fontSize: 11, fill: "#64748b" }} />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        width={140}
+                        tick={{ fontSize: 11, fill: "#334155" }}
+                      />
+                      <Tooltip />
+                      <Bar
+                        dataKey="consumedQty"
+                        name="Consumed Qty"
+                        fill="#10b981"
+                        radius={[0, 4, 4, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-6">
+              <CardHeader>
+                <CardTitle>Predicted Demand (Next Horizon)</CardTitle>
+                <CardDescription>
+                  Latest XGBoost total servings forecast across active menu items
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="h-72">
+                {data.charts.predictedDemand.length === 0 ? (
+                  <EmptyState
+                    title="No forecast generated yet"
+                    description="Visit Demand Forecasting and click Recalculate Forecast."
+                  />
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={data.charts.predictedDemand}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
+                      <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
+                      <Tooltip />
+                      <Area
+                        type="monotone"
+                        dataKey="predictedServings"
+                        name="Predicted Servings"
+                        stroke="#059669"
+                        fill="#10b981"
+                        fillOpacity={0.2}
+                        strokeWidth={2}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Pending AI Decision Center Queue + Recent Activity */}
+          <div className="grid gap-5 lg:grid-cols-12">
+            <Card className="lg:col-span-7">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>AI Decision Center Queue</CardTitle>
+                  <CardDescription>
+                    Recommendations awaiting manager review — nothing is auto-applied without approval
+                  </CardDescription>
                 </div>
-              ) : (
-                <div className="divide-y divide-[#eef2ef]">
-                  {data.pendingRecommendations.map((rec) => (
-                    <div
-                      key={rec.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
-                    >
-                      <div className="space-y-0.5 max-w-2xl">
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                          <span className="text-sm font-medium text-slate-900">
-                            {rec.title}
-                          </span>
-                          <Badge variant={rec.priority === "critical" ? "danger" : "warning"}>
-                            {rec.priority}
-                          </Badge>
+                <Link href="/ai-decision-center">
+                  <Button variant="outline" size="sm">
+                    Open Decision Center
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent>
+                {data.pendingRecommendations.length === 0 ? (
+                  <div className="flex items-center justify-between rounded-lg border border-[#e2e8e4] bg-[#f8faf9] p-4 text-xs text-slate-600">
+                    <span className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      No pending recommendations right now. Generate new insights from AI Insights.
+                    </span>
+                    <Link href="/ai-insights">
+                      <Button size="sm" variant="secondary">
+                        Run AI Insights
+                      </Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#eef2ef]">
+                    {data.pendingRecommendations.map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      >
+                        <div className="space-y-0.5 max-w-xl">
+                          <div className="flex items-center gap-2">
+                            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                            <span className="text-sm font-medium text-slate-900">
+                              {rec.title}
+                            </span>
+                            <Badge variant={rec.priority === "critical" ? "danger" : "warning"}>
+                              {rec.priority}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-slate-600">{rec.recommendation}</p>
                         </div>
-                        <p className="text-xs text-slate-600">{rec.recommendation}</p>
+                        <div className="text-right text-[11px] text-slate-500">
+                          <div>{rec.estimated_impact}</div>
+                          <div>{formatDateShort(rec.created_at)}</div>
+                        </div>
                       </div>
-                      <div className="text-right text-[11px] text-slate-500">
-                        <div>{rec.estimated_impact}</div>
-                        <div>{formatDateShort(rec.created_at)}</div>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-5">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Recent Kitchen Activity</CardTitle>
+                  <CardDescription>Latest recorded waste events</CardDescription>
                 </div>
-              )}
-            </CardContent>
-          </Card>
+                <Link href="/waste">
+                  <Button variant="ghost" size="sm">
+                    View all
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent>
+                {!data.recentActivity || data.recentActivity.length === 0 ? (
+                  <p className="text-xs text-slate-500">No recent waste activity logged.</p>
+                ) : (
+                  <div className="divide-y divide-[#eef2ef]">
+                    {data.recentActivity.map((act) => (
+                      <div key={act.id} className="flex items-center justify-between py-2.5 text-xs">
+                        <div>
+                          <div className="font-medium text-slate-900">{act.label}</div>
+                          <div className="text-slate-500">
+                            {act.type.replace(/_/g, " ")} • {formatDateShort(act.recordedAt)}
+                          </div>
+                        </div>
+                        <div className="text-right tabular-nums">
+                          <div className="font-semibold text-slate-900">{act.quantityKg} kg</div>
+                          <div className="text-red-700">
+                            {formatCurrency(act.cost, data.currency)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </>
       ) : null}
     </div>

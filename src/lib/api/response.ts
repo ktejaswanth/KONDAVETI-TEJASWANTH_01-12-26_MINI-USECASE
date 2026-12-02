@@ -31,15 +31,25 @@ export function handleApiError(err: unknown) {
   }
 
   console.error("[TrayTrack API Error]", err);
-  const message =
-    err instanceof Error
-      ? err.message
-      : typeof err === "object" &&
-          err !== null &&
-          "message" in err &&
-          typeof (err as { message: unknown }).message === "string"
-        ? (err as { message: string }).message
-        : "Internal server error";
+  let message = "Internal server error";
+  if (err instanceof Error) {
+    message = err.message || err.name || message;
+  } else if (typeof err === "string" && err.trim()) {
+    message = err.trim();
+  } else if (typeof err === "object" && err !== null) {
+    const rec = err as Record<string, unknown>;
+    const candidate =
+      (typeof rec.message === "string" && rec.message.trim()) ||
+      (typeof rec.error_description === "string" && rec.error_description.trim()) ||
+      (typeof rec.msg === "string" && rec.msg.trim()) ||
+      (typeof rec.error === "string" && rec.error.trim()) ||
+      (typeof rec.details === "string" && rec.details.trim()) ||
+      (typeof rec.hint === "string" && rec.hint.trim()) ||
+      (typeof rec.code === "string" && rec.code.trim() ? `Database error (${rec.code})` : "");
+    if (candidate) {
+      message = candidate;
+    }
+  }
 
   return NextResponse.json({ error: message }, { status: 500 });
 }

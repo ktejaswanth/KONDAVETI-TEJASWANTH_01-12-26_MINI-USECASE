@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
       { data: invRows },
       { data: forecast },
       { data: recommendations },
+      { data: recipeRows },
     ] = await Promise.all([
       ctx.supabase
         .from("restaurants")
@@ -29,14 +30,14 @@ export async function GET(req: NextRequest) {
         .single(),
       ctx.supabase
         .from("waste_records")
-        .select("quantity_wasted_kg, estimated_cost, waste_category, recorded_at, menu_item_id, menu_items(name)")
+        .select("id, quantity_wasted_kg, estimated_cost, waste_category, recorded_at, menu_item_id, menu_items(name)")
         .eq("restaurant_id", ctx.restaurantId)
         .is("deleted_at", null)
         .gte("recorded_at", sinceIso)
         .order("recorded_at", { ascending: true }),
       ctx.supabase
         .from("meal_records")
-        .select("service_date, quantity_prepared, quantity_sold, revenue_total")
+        .select("menu_item_id, service_date, quantity_prepared, quantity_sold, revenue_total")
         .eq("restaurant_id", ctx.restaurantId)
         .gte("service_date", sinceDate)
         .order("service_date", { ascending: true }),
@@ -59,6 +60,10 @@ export async function GET(req: NextRequest) {
         .in("status", ["pending", "under_review"])
         .order("created_at", { ascending: false })
         .limit(5),
+      ctx.supabase
+        .from("menu_item_ingredients")
+        .select("menu_item_id, quantity_per_serving, prep_loss_factor, ingredients(name, unit)")
+        .eq("restaurant_id", ctx.restaurantId),
     ]);
 
     const totalWasteKg = (wasteRows || []).reduce(
@@ -145,6 +150,41 @@ export async function GET(req: NextRequest) {
         (forecastByDate[fr.forecast_date] || 0) + Number(fr.predicted_servings || 0);
     }
 
+    // Estimated ingredient consumption derived from prepared meals * recipe quantities
+    const preparedByItem: Record<string, number> = {};
+    for (const m of mealRows || []) {
+      preparedByItem[m.menu_item_id] =
+        (preparedByItem[m.menu_item_id] || 0) + Number(m.quantity_prepared || 0);
+    }
+    const consumptionMap: Record<string, { name: string; unit: string; consumedQty: number }> = {};
+    for (const rec of recipeRows || []) {
+      const prepCount = preparedByItem[rec.menu_item_id] || 0;
+      if (prepCount <= 0) continue;
+      const ing = Array.isArray(rec.ingredients) ? rec.ingredients[0] : rec.ingredients;
+      const ingName = ing?.name || "Ingredient";
+      const key = `${ingName}:${ing?.unit || "kg"}`;
+      if (!consumptionMap[key]) {
+        consumptionMap[key] = { name: ingName, unit: ing?.unit || "kg", consumedQty: 0 };
+      }
+      const lossMult = 1 + Number(rec.prep_loss_factor || 0);
+      consumptionMap[key].consumedQty += prepCount * Number(rec.quantity_per_serving) * lossMult;
+    }
+
+    const recentActivity = (wasteRows || [])
+      .slice(-8)
+      .reverse()
+      .map((w) => {
+        const menuItem = Array.isArray(w.menu_items) ? w.menu_items[0] : w.menu_items;
+        return {
+          id: w.id,
+          type: w.waste_category,
+          label: menuItem?.name || "Kitchen Waste",
+          quantityKg: Number(w.quantity_wasted_kg || 0),
+          cost: Number(w.estimated_cost || 0),
+          recordedAt: w.recorded_at,
+        };
+      });
+
     return NextResponse.json({
       currency: restaurant?.currency || "USD",
       windowDays: days,
@@ -180,8 +220,13 @@ export async function GET(req: NextRequest) {
             date,
             predictedServings: Math.round(predictedServings),
           })),
+        ingredientConsumption: Object.values(consumptionMap)
+          .map((c) => ({ ...c, consumedQty: Number(c.consumedQty.toFixed(2)) }))
+          .sort((a, b) => b.consumedQty - a.consumedQty)
+          .slice(0, 8),
       },
       pendingRecommendations: recommendations || [],
+      recentActivity,
     });
   } catch (err) {
     return handleApiError(err);

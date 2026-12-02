@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { MailCheck, RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +16,9 @@ export default function RegisterPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
-  const [message, setMessage] = React.useState<string | null>(null);
+  const [resending, setResending] = React.useState(false);
+  const [verificationSent, setVerificationSent] = React.useState(false);
+  const [resendNotice, setResendNotice] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -26,25 +29,52 @@ export default function RegisterPage() {
     }
     setLoading(true);
     setError(null);
-    setMessage(null);
+    setResendNotice(null);
     try {
       const supabase = createClient();
+      const emailRedirectTo = `${window.location.origin}/auth/callback?next=/dashboard`;
       const { data, error: signUpErr } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { full_name: fullName } },
+        options: {
+          data: { full_name: fullName },
+          emailRedirectTo,
+        },
       });
       if (signUpErr) throw signUpErr;
       if (data.session) {
         router.push("/dashboard");
         router.refresh();
       } else {
-        setMessage("Check your inbox to verify your email address, then sign in.");
+        setVerificationSent(true);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResend() {
+    if (!isSupabaseBrowserConfigured() || !email) return;
+    setResending(true);
+    setError(null);
+    setResendNotice(null);
+    try {
+      const supabase = createClient();
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+        },
+      });
+      if (resendErr) throw resendErr;
+      setResendNotice(`A fresh verification email has been dispatched to ${email}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to resend verification email");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -63,58 +93,99 @@ export default function RegisterPage() {
             <BrandLogo className="h-9 w-9" />
             <span className="text-lg font-bold text-[#0f3d2e]">TrayTrack</span>
           </Link>
-          <CardTitle className="text-xl">Create your account</CardTitle>
+          <CardTitle className="text-xl">
+            {verificationSent ? "Verify your email address" : "Create your account"}
+          </CardTitle>
           <CardDescription>
-            Launch an isolated workspace for your restaurant team.
+            {verificationSent
+              ? "Official workspace activation required"
+              : "Launch an isolated workspace for your restaurant team."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                Full Name
-              </label>
-              <Input
-                required
-                placeholder="Alex Rivera"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-              />
+          {verificationSent ? (
+            <div className="space-y-4 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-[#0f3d2e]">
+                <MailCheck className="h-6 w-6" />
+              </div>
+              <div className="space-y-1.5 text-xs text-slate-600 leading-relaxed">
+                <p>
+                  We have sent an official verification email to{" "}
+                  <strong className="text-slate-900">{email}</strong>.
+                </p>
+                <p>
+                  Please open the message from TrayTrack and select{" "}
+                  <strong>Verify Email Address</strong> to activate your restaurant workspace.
+                  Check your spam or promotions folder if it does not arrive within two minutes.
+                </p>
+              </div>
+              {resendNotice && (
+                <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">
+                  {resendNotice}
+                </p>
+              )}
+              {error && <p className="text-xs text-red-600">{error}</p>}
+              <div className="space-y-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleResend}
+                  disabled={resending}
+                  className="w-full"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`} />
+                  {resending ? "Sending..." : "Resend Verification Email"}
+                </Button>
+                <Link href="/login" className="block">
+                  <Button variant="ghost" className="w-full">
+                    Proceed to Sign In
+                  </Button>
+                </Link>
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                Work Email
-              </label>
-              <Input
-                type="email"
-                required
-                placeholder="owner@restaurant.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                Password (min 8 characters)
-              </label>
-              <Input
-                type="password"
-                minLength={8}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            {error && <p className="text-xs text-red-600">{error}</p>}
-            {message && (
-              <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
-                {message}
-              </p>
-            )}
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? "Creating account..." : "Create Account"}
-            </Button>
-          </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Full Name
+                </label>
+                <Input
+                  required
+                  placeholder="Alex Rivera"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Work Email
+                </label>
+                <Input
+                  type="email"
+                  required
+                  placeholder="owner@restaurant.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Password (min 8 characters)
+                </label>
+                <Input
+                  type="password"
+                  minLength={8}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              {error && <p className="text-xs text-red-600">{error}</p>}
+              <Button type="submit" disabled={loading} className="w-full">
+                {loading ? "Creating account..." : "Create Account"}
+              </Button>
+            </form>
+          )}
           <p className="mt-5 text-center text-xs text-slate-500">
             Already have an account?{" "}
             <Link href="/login" className="font-medium text-[#0f3d2e] hover:underline">

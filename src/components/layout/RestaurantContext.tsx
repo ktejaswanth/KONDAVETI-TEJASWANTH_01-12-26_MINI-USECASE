@@ -33,7 +33,6 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
   const [unreadNotifications, setUnreadNotifications] = React.useState(0);
 
   const loadRestaurants = React.useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/v1/restaurants", { cache: "no-store" });
@@ -84,11 +83,23 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   React.useEffect(() => {
-    loadRestaurants();
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadRestaurants();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadRestaurants]);
 
   React.useEffect(() => {
-    loadUnreadCount(activeId);
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadUnreadCount(activeId);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [activeId, loadUnreadCount]);
 
   useRestaurantRealtime(activeId, ["notifications"], () => {

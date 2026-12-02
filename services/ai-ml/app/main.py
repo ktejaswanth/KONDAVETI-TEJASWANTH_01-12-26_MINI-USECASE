@@ -25,6 +25,8 @@ class ForecastRequest(BaseModel):
     meal_records: list[dict[str, Any]] = Field(default_factory=list)
     menu_items: list[dict[str, Any]] = Field(default_factory=list)
     run_async: bool = False
+    idempotency_key: str | None = None
+    restaurant_id: str | None = None
 
 
 class AnomalyRequest(BaseModel):
@@ -47,6 +49,8 @@ def health() -> dict[str, Any]:
         "service": "traytrack-ai-ml",
         "secret_enforced": bool(settings.ai_service_secret.strip()),
         "yolo_enabled": settings.yolo_enabled,
+        "durable_jobs": True,
+        "job_backend": job_manager.backend_name,
     }
 
 
@@ -56,6 +60,8 @@ async def analyze_vision(
     file: UploadFile = File(...),
     calibrated_plate_area_grams: float | None = Form(default=None),
     run_async: bool = Form(default=False),
+    idempotency_key: str | None = Form(default=None),
+    restaurant_id: str | None = Form(default=None),
 ) -> dict[str, Any]:
     if file.content_type not in ("image/jpeg", "image/png", "image/webp"):
         raise HTTPException(status_code=400, detail="Unsupported image MIME type.")
@@ -68,8 +74,11 @@ async def analyze_vision(
         job_id = job_manager.submit(
             "vision_detection",
             lambda: analyze_plate_image(image_id, image_bytes, calibrated_plate_area_grams),
+            restaurant_id=restaurant_id,
+            idempotency_key=idempotency_key,
         )
-        return {"job_id": job_id, "status": "queued"}
+        job = job_manager.get(job_id)
+        return {"job_id": job_id, "status": job["status"] if job else "queued"}
 
     try:
         return analyze_plate_image(image_id, image_bytes, calibrated_plate_area_grams)
@@ -85,8 +94,11 @@ def run_forecasting(payload: ForecastRequest) -> dict[str, Any]:
             lambda: forecast_meal_demand(
                 payload.meal_records, payload.menu_items, payload.horizon_days
             ),
+            restaurant_id=payload.restaurant_id,
+            idempotency_key=payload.idempotency_key,
         )
-        return {"job_id": job_id, "status": "queued"}
+        job = job_manager.get(job_id)
+        return {"job_id": job_id, "status": job["status"] if job else "queued"}
 
     return forecast_meal_demand(
         payload.meal_records, payload.menu_items, payload.horizon_days

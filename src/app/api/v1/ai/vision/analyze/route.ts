@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api/response";
 import { analyzeFoodWasteImageWithGemini } from "@/lib/gemini/geminiImageService";
 import { analyzeImageWithMlService } from "@/lib/ml/client";
-import { validateUploadedImageFile } from "@/lib/security/validation";
+import { checkRateLimitDistributed } from "@/lib/security/rate-limit";
+import {
+  validateImageBufferSignature,
+  validateUploadedImageFile,
+} from "@/lib/security/validation";
 import { requireRestaurantContext } from "@/lib/supabase/server";
 
 export async function GET(req: NextRequest) {
@@ -47,14 +51,46 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  let ctxRef: Awaited<ReturnType<typeof requireRestaurantContext>> | null = null;
+  let uploadedStoragePath: string | null = null;
+  let uploadedAnnotatedPath: string | null = null;
+  let createdJobId: string | null = null;
+  let createdImageRecord = false;
+  let targetImageId: string | null = null;
+
   try {
     const formData = await req.formData();
     const restaurantId = formData.get("restaurantId")?.toString() || null;
     const calibratedRaw = formData.get("calibratedPlateAreaGrams")?.toString();
-    const calibratedGrams = calibratedRaw ? Number(calibratedRaw) : null;
-    const file = formData.get("file") as File | null;
+    const calibratedGrams =
+      calibratedRaw && calibratedRaw.trim() !== "" ? Number(calibratedRaw) : null;
+    if (
+      calibratedGrams !== null &&
+      (!Number.isFinite(calibratedGrams) || calibratedGrams <= 0 || calibratedGrams > 10000)
+    ) {
+      return NextResponse.json(
+        { error: "Calibrated plate area grams must be between 0 and 10,000 g." },
+        { status: 400 }
+      );
+    }
 
+    const file = formData.get("file") as File | null;
     const ctx = await requireRestaurantContext(restaurantId);
+    ctxRef = ctx;
+
+    const rate = await checkRateLimitDistributed({
+      scope: "vision",
+      restaurantId: ctx.restaurantId,
+      userId: ctx.userId,
+      limitPerMinute: 20,
+      supabase: ctx.supabase,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: `Vision analysis rate limit exceeded. Try again in ${Math.ceil(rate.resetMs / 1000)}s.` },
+        { status: 429 }
+      );
+    }
 
     const check = validateUploadedImageFile(file);
     if (!check.valid || !file) {
@@ -63,8 +99,14 @@ export async function POST(req: NextRequest) {
 
     const arrayBuf = await file.arrayBuffer();
     const fileBuffer = Buffer.from(arrayBuf);
+    const sigCheck = validateImageBufferSignature(fileBuffer, file.type);
+    if (!sigCheck.valid) {
+      return NextResponse.json({ error: sigCheck.error }, { status: 400 });
+    }
+
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const imageId = crypto.randomUUID();
+    targetImageId = imageId;
     const storagePath = `${ctx.restaurantId}/${imageId}-${safeName}`;
 
     // 1. Store original image in private Supabase Storage bucket
@@ -78,6 +120,7 @@ export async function POST(req: NextRequest) {
     if (uploadErr) {
       throw new Error(`Storage upload failed: ${uploadErr.message}`);
     }
+    uploadedStoragePath = storagePath;
 
     // 2. Create queued job & waste_images record
     const { data: jobRow, error: jobErr } = await ctx.supabase
@@ -94,9 +137,14 @@ export async function POST(req: NextRequest) {
       .select("*")
       .single();
 
-    if (jobErr) throw jobErr;
+    if (jobErr || !jobRow) {
+      await ctx.supabase.storage.from("waste-images").remove([storagePath]);
+      uploadedStoragePath = null;
+      throw jobErr || new Error("Failed to create vision analysis job.");
+    }
+    createdJobId = jobRow.id;
 
-    const { data: imageRow, error: imgInsertErr } = await ctx.supabase
+    const { error: imgInsertErr } = await ctx.supabase
       .from("waste_images")
       .insert({
         id: imageId,
@@ -112,7 +160,20 @@ export async function POST(req: NextRequest) {
       .select("*")
       .single();
 
-    if (imgInsertErr) throw imgInsertErr;
+    if (imgInsertErr) {
+      await ctx.supabase.storage.from("waste-images").remove([storagePath]);
+      uploadedStoragePath = null;
+      await ctx.supabase
+        .from("ai_analysis_jobs")
+        .update({
+          status: "failed",
+          error_message: `waste_images insert failed: ${imgInsertErr.message}`,
+          completed_at: new Date().toISOString(),
+        })
+        .eq("id", jobRow.id);
+      throw imgInsertErr;
+    }
+    createdImageRecord = true;
 
     // 3. Call Python FastAPI YOLO+OpenCV service (primary) and Gemini multimodal (complementary)
     let mlResult = null;
@@ -143,13 +204,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (!mlResult && !geminiResult) {
+      // Mark job failed & remove incomplete uploaded artifact/record cleanly so no orphan files accumulate
       await ctx.supabase
         .from("waste_images")
         .update({
           detection_status: "failed",
           uncertainty_notes: errors.join(" | "),
         })
-        .eq("id", imageId);
+        .eq("id", imageId)
+        .eq("restaurant_id", ctx.restaurantId);
 
       await ctx.supabase
         .from("ai_analysis_jobs")
@@ -158,7 +221,8 @@ export async function POST(req: NextRequest) {
           error_message: errors.join(" | "),
           completed_at: new Date().toISOString(),
         })
-        .eq("id", jobRow.id);
+        .eq("id", jobRow.id)
+        .eq("restaurant_id", ctx.restaurantId);
 
       return NextResponse.json(
         {
@@ -175,12 +239,18 @@ export async function POST(req: NextRequest) {
     let annotatedPath: string | null = null;
     if (mlResult?.annotated_image_base64) {
       annotatedPath = `${ctx.restaurantId}/${imageId}-annotated.jpg`;
-      await ctx.supabase.storage
+      const { error: annUploadErr } = await ctx.supabase.storage
         .from("waste-images")
         .upload(annotatedPath, Buffer.from(mlResult.annotated_image_base64, "base64"), {
           contentType: "image/jpeg",
           upsert: true,
         });
+      if (annUploadErr) {
+        errors.push(`Annotated overlay upload skipped: ${annUploadErr.message}`);
+        annotatedPath = null;
+      } else {
+        uploadedAnnotatedPath = annotatedPath;
+      }
     }
 
     const detectedFoodItems =
@@ -205,7 +275,11 @@ export async function POST(req: NextRequest) {
       .filter(Boolean)
       .join(" ");
 
-    const { data: updatedImage } = await ctx.supabase
+    // Never invent physical leftover weight unless calibrated reference weight is supplied
+    const estimatedWeightGrams =
+      calibratedGrams !== null ? (mlResult?.estimated_weight_grams ?? null) : null;
+
+    const { data: updatedImage, error: imgUpdateErr } = await ctx.supabase
       .from("waste_images")
       .update({
         annotated_storage_path: annotatedPath,
@@ -213,15 +287,20 @@ export async function POST(req: NextRequest) {
         detected_food_items: detectedFoodItems,
         food_category: foodCategory,
         estimated_leftover_percentage: leftoverPct,
-        estimated_weight_grams: mlResult?.estimated_weight_grams ?? null,
+        estimated_weight_grams: estimatedWeightGrams,
         confidence_score: confidenceScore,
         detection_method: method,
         uncertainty_notes: uncertaintyNotes,
         requires_human_verification: true,
       })
       .eq("id", imageId)
+      .eq("restaurant_id", ctx.restaurantId)
       .select("*")
       .single();
+
+    if (imgUpdateErr || !updatedImage) {
+      throw imgUpdateErr || new Error("Failed to persist vision analysis metadata.");
+    }
 
     await ctx.supabase
       .from("ai_analysis_jobs")
@@ -231,7 +310,8 @@ export async function POST(req: NextRequest) {
         result_payload: { imageId, foodCategory, leftoverPct, confidenceScore },
         completed_at: new Date().toISOString(),
       })
-      .eq("id", jobRow.id);
+      .eq("id", jobRow.id)
+      .eq("restaurant_id", ctx.restaurantId);
 
     const { data: origSigned } = await ctx.supabase.storage
       .from("waste-images")
@@ -253,6 +333,51 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
+    if (ctxRef) {
+      if (!createdImageRecord && uploadedStoragePath) {
+        await ctxRef.supabase.storage
+          .from("waste-images")
+          .remove([uploadedStoragePath])
+          .catch(() => undefined);
+      }
+      if (uploadedAnnotatedPath) {
+        await ctxRef.supabase.storage
+          .from("waste-images")
+          .remove([uploadedAnnotatedPath])
+          .catch(() => undefined);
+      }
+      if (createdImageRecord && targetImageId) {
+        try {
+          await ctxRef.supabase
+            .from("waste_images")
+            .update({
+              detection_status: "failed",
+              uncertainty_notes:
+                err instanceof Error ? err.message : "Vision processing failed.",
+            })
+            .eq("id", targetImageId)
+            .eq("restaurant_id", ctxRef.restaurantId);
+        } catch {
+          // Best-effort cleanup
+        }
+      }
+      if (createdJobId) {
+        try {
+          await ctxRef.supabase
+            .from("ai_analysis_jobs")
+            .update({
+              status: "failed",
+              error_message:
+                err instanceof Error ? err.message : "Vision job failed unexpectedly.",
+              completed_at: new Date().toISOString(),
+            })
+            .eq("id", createdJobId)
+            .eq("restaurant_id", ctxRef.restaurantId);
+        } catch {
+          // Best-effort cleanup
+        }
+      }
+    }
     return handleApiError(err);
   }
 }

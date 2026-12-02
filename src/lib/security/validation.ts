@@ -131,3 +131,42 @@ export function validateUploadedImageFile(file: File | null): {
   }
   return { valid: true };
 }
+
+export function validateImageBufferSignature(
+  buffer: Uint8Array,
+  declaredMimeType: string
+): { valid: boolean; error?: string } {
+  if (buffer.length < 12) {
+    return { valid: false, error: "Image file is empty or truncated." };
+  }
+
+  const isJpeg =
+    buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isPng =
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a;
+  const isWebp =
+    buffer[0] === 0x52 &&
+    buffer[1] === 0x49 &&
+    buffer[2] === 0x46 &&
+    buffer[3] === 0x46 &&
+    buffer[8] === 0x57 &&
+    buffer[9] === 0x45 &&
+    buffer[10] === 0x42 &&
+    buffer[11] === 0x50;
+
+  if (declaredMimeType === "image/jpeg" && isJpeg) return { valid: true };
+  if (declaredMimeType === "image/png" && isPng) return { valid: true };
+  if (declaredMimeType === "image/webp" && isWebp) return { valid: true };
+
+  return {
+    valid: false,
+    error: "Image file contents do not match the declared JPEG/PNG/WebP format.",
+  };
+}

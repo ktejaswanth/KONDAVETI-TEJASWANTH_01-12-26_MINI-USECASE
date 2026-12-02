@@ -190,3 +190,106 @@ export async function POST(req: NextRequest) {
     return handleApiError(err);
   }
 }
+
+const updateMenuItemSchema = z.object({
+  restaurantId: z.string().uuid().optional(),
+  id: z.string().uuid(),
+  name: z.string().trim().min(1).max(120).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
+  sellingPrice: z.number().min(0).optional(),
+  standardServingGrams: z.number().positive().nullable().optional(),
+  standardServingsPerBatch: z.number().int().positive().optional(),
+  description: z.string().max(500).nullable().optional(),
+  ingredients: z
+    .array(
+      z.object({
+        ingredientId: z.string().uuid(),
+        quantityPerServing: z.number().positive(),
+        unit: z.enum(["kg", "g", "l", "ml", "pcs", "bunch", "pack"]),
+        prepLossFactor: z.number().min(0).max(0.95).default(0),
+      })
+    )
+    .optional(),
+});
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = updateMenuItemSchema.parse(await req.json());
+    const ctx = await requireRestaurantContext(body.restaurantId, [
+      "owner",
+      "manager",
+      "chef",
+    ]);
+
+    const updates: Record<string, unknown> = {};
+    if (body.name !== undefined) updates.name = body.name;
+    if (body.categoryId !== undefined) updates.category_id = body.categoryId;
+    if (body.sellingPrice !== undefined) updates.selling_price = body.sellingPrice;
+    if (body.standardServingGrams !== undefined)
+      updates.standard_serving_grams = body.standardServingGrams;
+    if (body.standardServingsPerBatch !== undefined)
+      updates.standard_servings_per_batch = body.standardServingsPerBatch;
+    if (body.description !== undefined) updates.description = body.description;
+
+    const { data: item, error } = await ctx.supabase
+      .from("menu_items")
+      .update(updates)
+      .eq("id", body.id)
+      .eq("restaurant_id", ctx.restaurantId)
+      .is("deleted_at", null)
+      .select("*")
+      .single();
+
+    if (error) throw error;
+
+    if (body.ingredients !== undefined) {
+      await ctx.supabase
+        .from("menu_item_ingredients")
+        .delete()
+        .eq("menu_item_id", body.id)
+        .eq("restaurant_id", ctx.restaurantId);
+
+      if (body.ingredients.length > 0) {
+        const { error: recErr } = await ctx.supabase
+          .from("menu_item_ingredients")
+          .insert(
+            body.ingredients.map((ing) => ({
+              restaurant_id: ctx.restaurantId,
+              menu_item_id: body.id,
+              ingredient_id: ing.ingredientId,
+              quantity_per_serving: ing.quantityPerServing,
+              unit: ing.unit,
+              prep_loss_factor: ing.prepLossFactor,
+            }))
+          );
+        if (recErr) throw recErr;
+      }
+    }
+
+    return NextResponse.json({ item });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const id = req.nextUrl.searchParams.get("id");
+    const restaurantId = req.nextUrl.searchParams.get("restaurantId");
+    if (!id) {
+      return NextResponse.json({ error: "id is required" }, { status: 400 });
+    }
+    const ctx = await requireRestaurantContext(restaurantId, ["owner", "manager", "chef"]);
+
+    const { error } = await ctx.supabase
+      .from("menu_items")
+      .update({ deleted_at: new Date().toISOString(), is_active: false })
+      .eq("id", id)
+      .eq("restaurant_id", ctx.restaurantId);
+
+    if (error) throw error;
+    return NextResponse.json({ deleted: true });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

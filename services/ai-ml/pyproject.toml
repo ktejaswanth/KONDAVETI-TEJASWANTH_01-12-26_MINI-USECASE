@@ -1,0 +1,12 @@
+[project]
+name = "traytrack-ai-ml"
+version = "1.0.0"
+description = "TrayTrack Python FastAPI AI/ML Service"
+requires-python = ">=3.11,<3.13"
+
+[tool.vercel]
+entrypoint = "app.main:app"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

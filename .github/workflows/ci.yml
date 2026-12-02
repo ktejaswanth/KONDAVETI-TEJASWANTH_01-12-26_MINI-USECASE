@@ -1,0 +1,67 @@
+name: TrayTrack CI
+
+on:
+  push:
+    branches: [main, "fix/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web-qa:
+    name: Next.js Web Lint, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run Vitest unit and isolation suite
+        run: npm test
+
+      - name: Run Next.js production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+        run: npm run build
+
+  python-ai-ml-qa:
+    name: Python FastAPI AI/ML Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ai-ml
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: services/ai-ml/requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-vercel-light.txt pytest pytest-asyncio
+
+      - name: Verify ASGI entrypoint import and run pytest
+        run: |
+          python -c "from app.main import app; assert app.title == 'TrayTrack AI/ML Service'"
+          pytest -v

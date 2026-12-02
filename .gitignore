@@ -10,3 +10,8 @@ node_modules/
 coverage/
 tsconfig.tsbuildinfo
 next-env.d.ts
+.vercel/
+*.db
+*.db-wal
+*.db-shm
+.traytrack_jobs.db*

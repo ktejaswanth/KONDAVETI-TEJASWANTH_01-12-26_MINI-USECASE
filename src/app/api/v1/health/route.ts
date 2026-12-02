@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { getIntegrationStatus } from "@/lib/env";
 
 export async function GET() {
-  const status = getIntegrationStatus();
+  const integrations = await getIntegrationStatus();
+  const status = integrations.supabaseReachable ? "healthy" : "degraded";
   return NextResponse.json({
     service: "traytrack-api",
     version: "v1",
-    integrations: status,
+    status,
+    integrations,
     timestamp: new Date().toISOString(),
   });
 }

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npm run build",
+  "installCommand": "npm ci",
+  "functions": {
+    "src/app/api/v1/ai/**/*.ts": {
+      "maxDuration": 30
+    },
+    "src/app/api/v1/forecasting/**/*.ts": {
+      "maxDuration": 30
+    },
+    "src/app/api/v1/reports/**/*.ts": {
+      "maxDuration": 30
+    }
+  }
+}
