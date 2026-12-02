@@ -3,16 +3,16 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-[#0f3d2e] text-white hover:bg-[#14533e] shadow-xs",
-        emerald: "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs",
+        default: "bg-[#1e1b4b] text-white hover:bg-[#312e81] shadow-xs",
+        emerald: "bg-[#0ea5e9] text-white hover:bg-[#0284c7] shadow-xs",
         outline:
-          "border border-[#d5ddd8] bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300",
-        secondary: "bg-[#eef3f0] text-[#0f3d2e] hover:bg-[#e1ebe5]",
-        ghost: "text-slate-700 hover:bg-slate-100 hover:text-slate-900",
+          "border border-[#cbd5e1] bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300",
+        secondary: "bg-[#eef2ff] text-[#1e1b4b] hover:bg-[#e0e7ff]",
+        ghost: "text-slate-700 hover:bg-slate-100 hover:text-[#1e1b4b]",
         destructive: "bg-red-600 text-white hover:bg-red-700 shadow-xs",
       },
       size: {

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 export function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
+  const gradId = React.useId();
   return (
     <svg
       viewBox="0 0 36 36"
@@ -9,21 +10,29 @@ export function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
       className={className}
       aria-hidden="true"
     >
-      <rect width="36" height="36" rx="9" fill="#0F3D2E" />
-      {/* Serving tray outline */}
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1E1B4B" />
+          <stop offset="100%" stopColor="#312E81" />
+        </linearGradient>
+      </defs>
+      <rect width="36" height="36" rx="9" fill={`url(#${gradId})`} />
+      {/* Cloche top knob */}
+      <circle cx="18" cy="9.5" r="1.75" fill="#38BDF8" />
+      {/* Geometric serving dome / cloche */}
       <path
-        d="M7 22.5H29C29 24.433 27.433 26 25.5 26H10.5C8.567 26 7 24.433 7 22.5Z"
-        fill="#10B981"
-      />
-      {/* Leaf / analytics curve rising from tray */}
-      <path
-        d="M11 20C11 14.477 15.477 10 21 10C22.8 10 24.5 10.5 25.8 11.3C24.3 15.8 20.1 19 15.2 19.5"
+        d="M9 22C9 16.477 13.029 12 18 12C22.971 12 27 16.477 27 22"
         stroke="#FFFFFF"
         strokeWidth="2.2"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
-      <circle cx="24" cy="14" r="2" fill="#34D399" />
+      {/* Electric cyan platter bar */}
+      <rect x="6.5" y="23.5" width="23" height="3.2" rx="1.6" fill="#0EA5E9" />
+      {/* AI sparkle / pulse inside dome */}
+      <path
+        d="M18 15L19.1 17.4L21.5 18.5L19.1 19.6L18 22L16.9 19.6L14.5 18.5L16.9 17.4L18 15Z"
+        fill="#38BDF8"
+      />
     </svg>
   );
 }

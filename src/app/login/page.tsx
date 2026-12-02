@@ -87,18 +87,18 @@ export default function LoginPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#0f3d2e] bg-cover bg-center px-4 py-12"
+      className="relative flex min-h-screen items-center justify-center bg-[#1e1b4b] bg-cover bg-center px-4 py-12"
       style={{ backgroundImage: "url('/images/login-wallpaper.jpg')" }}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[#082219]/45 backdrop-blur-[2px]"
+        className="pointer-events-none absolute inset-0 bg-[#0f0d2e]/45 backdrop-blur-[2px]"
         aria-hidden="true"
       />
       <Card className="relative z-10 w-full max-w-md border-white/40 bg-white/95 backdrop-blur-md shadow-2xl">
         <CardHeader className="space-y-2 text-center items-center">
           <Link href="/" className="flex items-center gap-2">
             <BrandLogo className="h-9 w-9" />
-            <span className="text-lg font-bold text-[#0f3d2e]">TrayTrack</span>
+            <span className="text-lg font-bold text-[#1e1b4b]">TrayTrack</span>
           </Link>
           <CardTitle className="text-xl">Sign in to your kitchen</CardTitle>
           <CardDescription>Smarter Meals. Less Waste.</CardDescription>
@@ -110,7 +110,7 @@ export default function LoginPage() {
             </div>
           )}
           {notice && (
-            <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+            <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
               {notice}
             </div>
           )}
@@ -132,7 +132,7 @@ export default function LoginPage() {
                 <label className="text-xs font-medium text-slate-700">Password</label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-emerald-700 hover:underline"
+                  className="text-xs text-sky-600 hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -164,7 +164,7 @@ export default function LoginPage() {
           </form>
           <p className="mt-5 text-center text-xs text-slate-500">
             New to TrayTrack?{" "}
-            <Link href="/register" className="font-medium text-[#0f3d2e] hover:underline">
+            <Link href="/register" className="font-medium text-[#1e1b4b] hover:underline">
               Create restaurant account
             </Link>
           </p>

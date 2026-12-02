@@ -38,11 +38,11 @@ export default function ForgotPasswordPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#0f3d2e] bg-cover bg-center px-4 py-12"
+      className="relative flex min-h-screen items-center justify-center bg-[#1e1b4b] bg-cover bg-center px-4 py-12"
       style={{ backgroundImage: "url('/images/login-wallpaper.jpg')" }}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[#082219]/45 backdrop-blur-[2px]"
+        className="pointer-events-none absolute inset-0 bg-[#0f0d2e]/45 backdrop-blur-[2px]"
         aria-hidden="true"
       />
       <Card className="relative z-10 w-full max-w-md border-white/40 bg-white/95 backdrop-blur-md shadow-2xl">
@@ -83,7 +83,7 @@ export default function ForgotPasswordPage() {
                 {loading ? "Sending..." : "Send Recovery Link"}
               </Button>
               <div className="text-center">
-                <Link href="/login" className="text-xs text-slate-500 hover:text-[#0f3d2e]">
+                <Link href="/login" className="text-xs text-slate-500 hover:text-[#1e1b4b]">
                   Back to Sign in
                 </Link>
               </div>

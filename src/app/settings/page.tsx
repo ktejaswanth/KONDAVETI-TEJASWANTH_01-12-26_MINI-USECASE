@@ -329,7 +329,7 @@ function SettingsContent() {
         </CardHeader>
         <CardContent className="space-y-4">
           {canManageAdmin && (
-            <form onSubmit={handleAddMember} className="flex flex-wrap gap-2 pb-3 border-b border-[#eef2ef]">
+            <form onSubmit={handleAddMember} className="flex flex-wrap gap-2 pb-3 border-b border-[#e2e8f0]">
               <Input
                 type="email"
                 required
@@ -356,7 +356,7 @@ function SettingsContent() {
           )}
           {teamMsg && <p className="text-xs text-slate-700">{teamMsg}</p>}
 
-          <div className="divide-y divide-[#eef2ef]">
+          <div className="divide-y divide-[#e2e8f0]">
             {members.map((m) => (
               <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <div>

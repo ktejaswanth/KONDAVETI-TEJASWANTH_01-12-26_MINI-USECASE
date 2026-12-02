@@ -8,10 +8,6 @@ from pydantic import BaseModel, Field
 from .config import settings
 from .jobs import job_manager
 from .security import verify_service_secret
-from .services.anomaly import detect_waste_and_usage_anomalies
-from .services.forecasting import forecast_meal_demand
-from .services.optimization import optimize_preparation_plan
-from .services.vision import analyze_plate_image
 
 app = FastAPI(
     title="TrayTrack AI/ML Service",
@@ -71,9 +67,14 @@ async def analyze_vision(
         raise HTTPException(status_code=400, detail="Image size out of bounds (max 10 MB).")
 
     if run_async:
+        def _run_vision() -> dict[str, Any]:
+            from .services.vision import analyze_plate_image
+
+            return analyze_plate_image(image_id, image_bytes, calibrated_plate_area_grams)
+
         job_id = job_manager.submit(
             "vision_detection",
-            lambda: analyze_plate_image(image_id, image_bytes, calibrated_plate_area_grams),
+            _run_vision,
             restaurant_id=restaurant_id,
             idempotency_key=idempotency_key,
         )
@@ -81,6 +82,8 @@ async def analyze_vision(
         return {"job_id": job_id, "status": job["status"] if job else "queued"}
 
     try:
+        from .services.vision import analyze_plate_image
+
         return analyze_plate_image(image_id, image_bytes, calibrated_plate_area_grams)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -88,6 +91,8 @@ async def analyze_vision(
 
 @app.post("/api/v1/forecasting/train-predict", dependencies=[Depends(verify_service_secret)])
 def run_forecasting(payload: ForecastRequest) -> dict[str, Any]:
+    from .services.forecasting import forecast_meal_demand
+
     if payload.run_async:
         job_id = job_manager.submit(
             "demand_forecast",
@@ -107,6 +112,8 @@ def run_forecasting(payload: ForecastRequest) -> dict[str, Any]:
 
 @app.post("/api/v1/anomalies/detect", dependencies=[Depends(verify_service_secret)])
 def run_anomaly_detection(payload: AnomalyRequest) -> dict[str, Any]:
+    from .services.anomaly import detect_waste_and_usage_anomalies
+
     events = detect_waste_and_usage_anomalies(
         payload.waste_records, payload.meal_records, payload.stock_adjustments
     )
@@ -115,6 +122,8 @@ def run_anomaly_detection(payload: AnomalyRequest) -> dict[str, Any]:
 
 @app.post("/api/v1/preparation/optimize", dependencies=[Depends(verify_service_secret)])
 def run_prep_optimization(payload: OptimizationRequest) -> dict[str, Any]:
+    from .services.optimization import optimize_preparation_plan
+
     return optimize_preparation_plan(
         payload.forecast_items,
         payload.recipes,

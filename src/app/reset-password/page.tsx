@@ -44,18 +44,18 @@ export default function ResetPasswordPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#0f3d2e] bg-cover bg-center px-4 py-12"
+      className="relative flex min-h-screen items-center justify-center bg-[#1e1b4b] bg-cover bg-center px-4 py-12"
       style={{ backgroundImage: "url('/images/login-wallpaper.jpg')" }}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[#082219]/45 backdrop-blur-[2px]"
+        className="pointer-events-none absolute inset-0 bg-[#0f0d2e]/45 backdrop-blur-[2px]"
         aria-hidden="true"
       />
       <Card className="relative z-10 w-full max-w-md border-white/40 bg-white/95 backdrop-blur-md shadow-2xl">
         <CardHeader className="space-y-2 text-center items-center">
           <Link href="/" className="flex items-center gap-2">
             <BrandLogo className="h-9 w-9" />
-            <span className="text-lg font-bold text-[#0f3d2e]">TrayTrack</span>
+            <span className="text-lg font-bold text-[#1e1b4b]">TrayTrack</span>
           </Link>
           <CardTitle className="text-xl">Set a new password</CardTitle>
           <CardDescription>Choose a strong password (minimum 8 characters)</CardDescription>

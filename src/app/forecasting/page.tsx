@@ -224,7 +224,7 @@ function ForecastingContent() {
               <CardContent className="h-80">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={combinedChart}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                     <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
                     <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
                     <Tooltip />
@@ -240,8 +240,8 @@ function ForecastingContent() {
                       type="monotone"
                       dataKey="predicted"
                       name="Predicted Servings"
-                      stroke="#0f3d2e"
-                      fill="#10b981"
+                      stroke="#1e1b4b"
+                      fill="#0ea5e9"
                       fillOpacity={0.22}
                       strokeWidth={2}
                     />
@@ -259,7 +259,7 @@ function ForecastingContent() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
                     <div className="text-[11px] text-slate-500">Validation MAE</div>
                     <div className="text-lg font-bold text-slate-900 tabular-nums">
                       {latest.model_metrics?.mae !== undefined
@@ -267,7 +267,7 @@ function ForecastingContent() {
                         : "N/A"}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
                     <div className="text-[11px] text-slate-500">Validation RMSE</div>
                     <div className="text-lg font-bold text-slate-900 tabular-nums">
                       {latest.model_metrics?.rmse !== undefined
@@ -291,7 +291,7 @@ function ForecastingContent() {
               <CardContent className="overflow-x-auto max-h-96">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
+                    <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
                       <th className="py-2 pr-3">Date</th>
                       <th className="py-2 pr-3">Menu Item</th>
                       <th className="py-2 pr-3">Predicted Servings</th>
@@ -299,7 +299,7 @@ function ForecastingContent() {
                       <th className="py-2">Confidence</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#eef2ef]">
+                  <tbody className="divide-y divide-[#e2e8f0]">
                     {(latest.forecast_results || []).slice(0, 60).map((r) => (
                       <tr key={r.id}>
                         <td className="py-2 pr-3 text-xs text-slate-600">{r.forecast_date}</td>
@@ -333,7 +333,7 @@ function ForecastingContent() {
                   Total ingredient demand over the {latest.horizon_days}-day forecast vs current stock
                 </CardDescription>
               </CardHeader>
-              <CardContent className="divide-y divide-[#eef2ef] max-h-96 overflow-y-auto">
+              <CardContent className="divide-y divide-[#e2e8f0] max-h-96 overflow-y-auto">
                 {ingredientReqs.length === 0 ? (
                   <p className="text-xs text-slate-500">No linked ingredient recipes found.</p>
                 ) : (
@@ -346,7 +346,7 @@ function ForecastingContent() {
                         </div>
                       </div>
                       <div className="text-right tabular-nums">
-                        <div className="font-semibold text-[#0f3d2e]">
+                        <div className="font-semibold text-[#1e1b4b]">
                           Req: {row.prediction.expectedUsage.toFixed(1)} {row.ingredient.unit}
                         </div>
                         {row.prediction.suggestedReplenishment > 0 && (

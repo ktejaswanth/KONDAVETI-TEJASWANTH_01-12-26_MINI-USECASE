@@ -115,7 +115,7 @@ function SustainabilityContent() {
       </div>
 
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#0f3d2e]">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#1e1b4b]">
           {notice}
         </div>
       )}
@@ -157,7 +157,7 @@ function SustainabilityContent() {
               <span className="text-xs text-slate-500">Est. CO2e Avoided</span>
               <Badge variant="secondary">Estimated</Badge>
             </div>
-            <div className="mt-2 text-2xl font-bold text-[#0f3d2e] tabular-nums">
+            <div className="mt-2 text-2xl font-bold text-[#1e1b4b] tabular-nums">
               {formatNumber(data.estimatedImpact.estimatedCo2eAvoidedKg, 1)} kg CO2e
             </div>
             <div className="mt-1 text-[11px] text-slate-500">
@@ -191,12 +191,12 @@ function SustainabilityContent() {
           <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.history}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="metric_month" tick={{ fontSize: 11, fill: "#64748b" }} />
                 <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
                 <Tooltip />
                 <Bar dataKey="total_waste_kg" name="Measured Waste (kg)" fill="#64748b" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="food_saved_kg" name="Food Saved (kg)" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="food_saved_kg" name="Food Saved (kg)" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -214,8 +214,8 @@ function SustainabilityContent() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-xs text-slate-600">
-          <div className="flex items-start gap-2 rounded-lg border border-[#e2e8e4] bg-[#f8faf9] p-3">
-            <Info className="h-4 w-4 text-[#0f3d2e] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3">
+            <Info className="h-4 w-4 text-[#1e1b4b] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <div>
                 <span className="font-semibold text-slate-900">Source:</span>{" "}

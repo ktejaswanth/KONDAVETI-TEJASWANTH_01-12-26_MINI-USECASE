@@ -7,7 +7,7 @@ export function LoadingState({ label = "Loading kitchen intelligence..." }: { la
   return (
     <Card>
       <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-        <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+        <Loader2 className="h-6 w-6 animate-spin text-sky-600" />
         <p className="text-sm text-slate-600">{label}</p>
       </CardContent>
     </Card>
@@ -28,7 +28,7 @@ export function EmptyState({
   return (
     <Card>
       <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-[#0f3d2e]">
+        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-indigo-50 text-[#1e1b4b]">
           <Icon className="h-5 w-5" />
         </div>
         <div className="max-w-md space-y-1">

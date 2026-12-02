@@ -184,7 +184,7 @@ function AiVisionContent() {
               className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
                 dragActive
                   ? "border-emerald-600 bg-emerald-50/60"
-                  : "border-[#cbd5ce] bg-[#f8faf9]"
+                  : "border-[#cbd5ce] bg-[#f8fafc]"
               }`}
             >
               {previewUrl ? (
@@ -203,7 +203,7 @@ function AiVisionContent() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
-                className="mt-3 text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#0f3d2e] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-[#14533e]"
+                className="mt-3 text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#1e1b4b] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-[#312e81]"
               />
             </div>
 
@@ -268,7 +268,7 @@ function AiVisionContent() {
                       <img
                         src={activeImage.originalUrl}
                         alt="Original"
-                        className="h-44 w-full rounded-lg border border-[#e2e8e4] object-cover"
+                        className="h-44 w-full rounded-lg border border-[#e2e8f0] object-cover"
                       />
                     ) : (
                       <div className="flex h-44 items-center justify-center rounded-lg border bg-slate-50 text-xs text-slate-400">
@@ -294,7 +294,7 @@ function AiVisionContent() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
                   <div>
                     <div className="text-[11px] text-slate-500">Food Category</div>
                     <div className="text-sm font-semibold text-slate-900">
@@ -340,9 +340,9 @@ function AiVisionContent() {
                 {activeImage.requires_human_verification ? (
                   <form
                     onSubmit={handleVerifySave}
-                    className="space-y-3 rounded-lg border border-[#d4e0d9] p-4 bg-white"
+                    className="space-y-3 rounded-lg border border-[#cbd5e1] p-4 bg-white"
                   >
-                    <div className="text-xs font-semibold text-[#0f3d2e]">
+                    <div className="text-xs font-semibold text-[#1e1b4b]">
                       Staff Verification & Manual Correction
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -450,7 +450,7 @@ function AiVisionContent() {
                   key={img.id}
                   type="button"
                   onClick={() => setActiveImage(img)}
-                  className="text-left rounded-xl border border-[#e2e8e4] p-3 hover:border-emerald-500 transition-colors cursor-pointer bg-white"
+                  className="text-left rounded-xl border border-[#e2e8f0] p-3 hover:border-emerald-500 transition-colors cursor-pointer bg-white"
                 >
                   {img.annotatedUrl || img.originalUrl ? (
                     <img

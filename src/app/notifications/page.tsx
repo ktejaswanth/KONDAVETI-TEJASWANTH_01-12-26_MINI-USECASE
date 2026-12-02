@@ -110,7 +110,7 @@ function NotificationsContent() {
             description="Low-stock warnings, anomaly alerts, and completed AI jobs appear here in real time."
           />
         ) : (
-          <div className="divide-y divide-[#eef2ef]">
+          <div className="divide-y divide-[#e2e8f0]">
             {items.map((n) => (
               <div
                 key={n.id}

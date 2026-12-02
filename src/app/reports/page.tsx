@@ -256,8 +256,8 @@ function ReportsContent() {
                   onClick={() => setActiveReport(rep)}
                   className={`w-full text-left rounded-lg border p-3 transition-colors cursor-pointer ${
                     activeReport?.id === rep.id
-                      ? "border-[#0f3d2e] bg-emerald-50/50"
-                      : "border-[#e2e8e4] hover:bg-slate-50"
+                      ? "border-[#1e1b4b] bg-emerald-50/50"
+                      : "border-[#e2e8f0] hover:bg-slate-50"
                   }`}
                 >
                   <div className="text-xs font-semibold text-slate-900">{rep.title}</div>
@@ -291,25 +291,25 @@ function ReportsContent() {
               </CardHeader>
               <CardContent className="space-y-5">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
                     <div className="text-[11px] text-slate-500">Total Waste</div>
                     <div className="text-lg font-bold tabular-nums">
                       {String(activeReport.metrics.totalWasteKg ?? 0)} kg
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
                     <div className="text-[11px] text-slate-500">Waste Cost</div>
                     <div className="text-lg font-bold text-red-700 tabular-nums">
                       {String(activeReport.metrics.totalWasteCost ?? 0)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
                     <div className="text-[11px] text-slate-500">Meals Sold</div>
                     <div className="text-lg font-bold tabular-nums">
                       {String(activeReport.metrics.totalMealsSold ?? 0)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f8faf9] p-3 border border-[#e2e8e4]">
+                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
                     <div className="text-[11px] text-slate-500">Revenue</div>
                     <div className="text-lg font-bold text-emerald-700 tabular-nums">
                       {String(activeReport.metrics.totalRevenue ?? 0)}
@@ -318,26 +318,26 @@ function ReportsContent() {
                 </div>
 
                 {categoryChartData.length > 0 && (
-                  <div className="rounded-xl border border-[#e2e8e4] bg-white p-4">
-                    <div className="mb-2 text-xs font-semibold text-[#0f3d2e]">
+                  <div className="rounded-xl border border-[#e2e8f0] bg-white p-4">
+                    <div className="mb-2 text-xs font-semibold text-[#1e1b4b]">
                       Waste Breakdown by Category (kg)
                     </div>
                     <div className="h-52">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={categoryChartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                           <XAxis dataKey="category" tick={{ fontSize: 11, fill: "#64748b" }} />
                           <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
                           <Tooltip />
-                          <Bar dataKey="wasteKg" name="Waste (kg)" fill="#0f3d2e" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="wasteKg" name="Waste (kg)" fill="#1e1b4b" radius={[4, 4, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
                   </div>
                 )}
 
-                <div className="rounded-xl border border-[#e2e8e4] bg-white p-4 space-y-2">
-                  <div className="text-xs font-semibold text-[#0f3d2e]">
+                <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 space-y-2">
+                  <div className="text-xs font-semibold text-[#1e1b4b]">
                     AI Executive Narrative
                   </div>
                   <p className="text-xs leading-relaxed text-slate-700 whitespace-pre-line">
@@ -353,7 +353,7 @@ function ReportsContent() {
                     {activeReport.recommendations.map((rec, i) => (
                       <div
                         key={i}
-                        className="flex items-start justify-between gap-2 rounded-lg border border-[#e2e8e4] p-3 text-xs"
+                        className="flex items-start justify-between gap-2 rounded-lg border border-[#e2e8f0] p-3 text-xs"
                       >
                         <div>
                           <div className="font-semibold text-slate-900">{rec.title}</div>

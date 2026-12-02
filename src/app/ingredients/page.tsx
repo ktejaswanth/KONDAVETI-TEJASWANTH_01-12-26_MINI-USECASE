@@ -226,7 +226,7 @@ function IngredientsContent() {
             <CardContent className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
+                  <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
                     <th className="py-2 pr-3">Name</th>
                     <th className="py-2 pr-3">Storage</th>
                     <th className="py-2 pr-3">Unit Cost</th>
@@ -235,7 +235,7 @@ function IngredientsContent() {
                     <th className="py-2"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#eef2ef]">
+                <tbody className="divide-y divide-[#e2e8f0]">
                   {filtered.map((ing) => (
                     <tr key={ing.id}>
                       <td className="py-2.5 pr-3 font-medium text-slate-900">{ing.name}</td>
