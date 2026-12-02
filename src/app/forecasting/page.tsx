@@ -41,6 +41,17 @@ interface ForecastRecord {
   forecast_results: ForecastResultRow[];
 }
 
+interface InventoryUsageRow {
+  id: string;
+  ingredient: { name: string; unit: string };
+  prediction: {
+    expectedUsage: number;
+    availableStock: number;
+    suggestedReplenishment: number;
+    status: string;
+  };
+}
+
 function ForecastingContent() {
   const { activeRestaurant } = useRestaurant();
   const [horizonDays, setHorizonDays] = React.useState<7 | 14 | 30>(7);
@@ -48,22 +59,28 @@ function ForecastingContent() {
   const [historicalMeals, setHistoricalMeals] = React.useState<
     Array<{ service_date: string; quantity_sold: number }>
   >([]);
+  const [ingredientReqs, setIngredientReqs] = React.useState<InventoryUsageRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [generating, setGenerating] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const loadData = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/forecasting?restaurantId=${activeRestaurant.id}`, {
-        cache: "no-store",
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load forecasts");
+      const [fRes, iRes] = await Promise.all([
+        fetch(`/api/v1/forecasting?restaurantId=${activeRestaurant.id}`, {
+          cache: "no-store",
+        }),
+        fetch(`/api/v1/inventory?restaurantId=${activeRestaurant.id}`, {
+          cache: "no-store",
+        }),
+      ]);
+      const [json, invJson] = await Promise.all([fRes.json(), iRes.json()]);
+      if (!fRes.ok) throw new Error(json.error || "Failed to load forecasts");
       setForecasts(json.forecasts || []);
       setHistoricalMeals(json.historicalMeals || []);
+      setIngredientReqs(invJson.inventory || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading forecasts");
     } finally {
@@ -72,7 +89,13 @@ function ForecastingContent() {
   }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadData();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   async function handleGenerate() {
@@ -100,7 +123,6 @@ function ForecastingContent() {
 
   const latest = forecasts[0] || null;
 
-  // Build combined historical vs predicted chart data
   const histByDate: Record<string, number> = {};
   for (const m of historicalMeals) {
     histByDate[m.service_date] = (histByDate[m.service_date] || 0) + Number(m.quantity_sold || 0);
@@ -261,47 +283,85 @@ function ForecastingContent() {
             </Card>
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Dish-Level Daily Predictions (Next {latest.horizon_days} Days)</CardTitle>
-            </CardHeader>
-            <CardContent className="overflow-x-auto max-h-96">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
-                    <th className="py-2 pr-3">Date</th>
-                    <th className="py-2 pr-3">Menu Item</th>
-                    <th className="py-2 pr-3">Predicted Servings</th>
-                    <th className="py-2 pr-3">80% Interval</th>
-                    <th className="py-2">Confidence</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#eef2ef]">
-                  {(latest.forecast_results || []).slice(0, 60).map((r) => (
-                    <tr key={r.id}>
-                      <td className="py-2 pr-3 text-xs text-slate-600">{r.forecast_date}</td>
-                      <td className="py-2 pr-3 font-medium text-slate-900">
-                        {r.menu_items?.name || "Menu Item"}
-                      </td>
-                      <td className="py-2 pr-3 font-semibold tabular-nums">
-                        {Math.round(r.predicted_servings)}
-                      </td>
-                      <td className="py-2 pr-3 text-xs text-slate-500 tabular-nums">
-                        {r.lower_bound_servings !== null
-                          ? `${Math.round(r.lower_bound_servings)} – ${Math.round(r.upper_bound_servings || 0)}`
-                          : "—"}
-                      </td>
-                      <td className="py-2">
-                        <Badge variant="outline">
-                          {r.confidence_score ? `${Math.round(r.confidence_score * 100)}%` : "—"}
-                        </Badge>
-                      </td>
+          <div className="grid gap-6 lg:grid-cols-12">
+            <Card className="lg:col-span-7">
+              <CardHeader>
+                <CardTitle>Dish-Level Daily Predictions (Next {latest.horizon_days} Days)</CardTitle>
+              </CardHeader>
+              <CardContent className="overflow-x-auto max-h-96">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
+                      <th className="py-2 pr-3">Date</th>
+                      <th className="py-2 pr-3">Menu Item</th>
+                      <th className="py-2 pr-3">Predicted Servings</th>
+                      <th className="py-2 pr-3">80% Interval</th>
+                      <th className="py-2">Confidence</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
+                  </thead>
+                  <tbody className="divide-y divide-[#eef2ef]">
+                    {(latest.forecast_results || []).slice(0, 60).map((r) => (
+                      <tr key={r.id}>
+                        <td className="py-2 pr-3 text-xs text-slate-600">{r.forecast_date}</td>
+                        <td className="py-2 pr-3 font-medium text-slate-900">
+                          {r.menu_items?.name || "Menu Item"}
+                        </td>
+                        <td className="py-2 pr-3 font-semibold tabular-nums">
+                          {Math.round(r.predicted_servings)}
+                        </td>
+                        <td className="py-2 pr-3 text-xs text-slate-500 tabular-nums">
+                          {r.lower_bound_servings !== null
+                            ? `${Math.round(r.lower_bound_servings)} – ${Math.round(r.upper_bound_servings || 0)}`
+                            : "—"}
+                        </td>
+                        <td className="py-2">
+                          <Badge variant="outline">
+                            {r.confidence_score ? `${Math.round(r.confidence_score * 100)}%` : "—"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-5">
+              <CardHeader>
+                <CardTitle>Predicted Ingredient Requirements</CardTitle>
+                <CardDescription>
+                  Total ingredient demand over the {latest.horizon_days}-day forecast vs current stock
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="divide-y divide-[#eef2ef] max-h-96 overflow-y-auto">
+                {ingredientReqs.length === 0 ? (
+                  <p className="text-xs text-slate-500">No linked ingredient recipes found.</p>
+                ) : (
+                  ingredientReqs.map((row) => (
+                    <div key={row.id} className="flex items-center justify-between py-2.5 text-xs">
+                      <div>
+                        <div className="font-medium text-slate-900">{row.ingredient.name}</div>
+                        <div className="text-slate-500">
+                          Stock: {row.prediction.availableStock} {row.ingredient.unit}
+                        </div>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        <div className="font-semibold text-[#0f3d2e]">
+                          Req: {row.prediction.expectedUsage.toFixed(1)} {row.ingredient.unit}
+                        </div>
+                        {row.prediction.suggestedReplenishment > 0 && (
+                          <div className="text-amber-700">
+                            Order +{row.prediction.suggestedReplenishment.toFixed(1)}{" "}
+                            {row.ingredient.unit}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </>
       )}
     </div>
@@ -312,7 +372,7 @@ export default function ForecastingPage() {
   return (
     <AppShell
       title="AI Demand Forecasting"
-      subtitle="XGBoost meal demand modeling with Gemini executive interpretation"
+      subtitle="XGBoost meal demand modeling, ingredient requirement projection, and Gemini interpretation"
     >
       <ForecastingContent />
     </AppShell>

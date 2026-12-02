@@ -3,6 +3,15 @@
 import * as React from "react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Download, FileBarChart2, FileSpreadsheet, Loader2, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
@@ -30,17 +39,18 @@ function ReportsContent() {
   const [reports, setReports] = React.useState<ReportRecord[]>([]);
   const [activeReport, setActiveReport] = React.useState<ReportRecord | null>(null);
   const [reportType, setReportType] = React.useState("weekly_waste");
-  const [periodStart, setPeriodStart] = React.useState(
+  const [periodStart, setPeriodStart] = React.useState(() =>
     new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
   );
-  const [periodEnd, setPeriodEnd] = React.useState(new Date().toISOString().slice(0, 10));
+  const [periodEnd, setPeriodEnd] = React.useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
   const [loading, setLoading] = React.useState(true);
   const [generating, setGenerating] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const loadReports = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
     try {
       const res = await fetch(`/api/v1/reports?restaurantId=${activeRestaurant.id}`, {
         cache: "no-store",
@@ -48,18 +58,23 @@ function ReportsContent() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to load reports");
       setReports(json.reports || []);
-      if (!activeReport && json.reports?.[0]) setActiveReport(json.reports[0]);
+      setActiveReport((prev) => prev || json.reports?.[0] || null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading reports");
     } finally {
       setLoading(false);
     }
-  }, [activeRestaurant, activeReport]);
+  }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadReports();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRestaurant?.id]);
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadReports();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadReports]);
 
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
@@ -150,6 +165,15 @@ function ReportsContent() {
 
     doc.save(`traytrack-${rep.report_type}-${rep.period_end}.pdf`);
   }
+
+  const categoryChartData = activeReport?.metrics?.wasteByCategoryKg
+    ? Object.entries(
+        activeReport.metrics.wasteByCategoryKg as Record<string, number>
+      ).map(([category, kg]) => ({
+        category: category.replace(/_/g, " "),
+        wasteKg: Number(kg),
+      }))
+    : [];
 
   return (
     <div className="space-y-6">
@@ -293,6 +317,25 @@ function ReportsContent() {
                   </div>
                 </div>
 
+                {categoryChartData.length > 0 && (
+                  <div className="rounded-xl border border-[#e2e8e4] bg-white p-4">
+                    <div className="mb-2 text-xs font-semibold text-[#0f3d2e]">
+                      Waste Breakdown by Category (kg)
+                    </div>
+                    <div className="h-52">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={categoryChartData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                          <XAxis dataKey="category" tick={{ fontSize: 11, fill: "#64748b" }} />
+                          <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
+                          <Tooltip />
+                          <Bar dataKey="wasteKg" name="Waste (kg)" fill="#0f3d2e" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
+
                 <div className="rounded-xl border border-[#e2e8e4] bg-white p-4 space-y-2">
                   <div className="text-xs font-semibold text-[#0f3d2e]">
                     AI Executive Narrative
@@ -334,7 +377,7 @@ export default function ReportsPage() {
   return (
     <AppShell
       title="AI Report Generator"
-      subtitle="Verified operational reports with Gemini summaries and PDF / CSV export"
+      subtitle="Verified operational reports with charts, Gemini summaries, and PDF / CSV export"
     >
       <ReportsContent />
     </AppShell>

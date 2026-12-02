@@ -1,13 +1,31 @@
 "use client";
 
 import * as React from "react";
-import { Info, Leaf } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { Camera, Info, Leaf } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/state-views";
 import { formatDateShort, formatNumber } from "@/lib/utils";
+
+interface SustainabilityHistoryRow {
+  id: string;
+  metric_month: string;
+  total_waste_kg: number;
+  food_saved_kg: number;
+  estimated_co2e_avoided_kg: number;
+}
 
 interface SustainabilityResponse {
   currentMonth: string;
@@ -25,17 +43,20 @@ interface SustainabilityResponse {
     estimatedWaterSavedLiters: number;
     isEstimatedEnvironmentalImpact: boolean;
   };
+  history: SustainabilityHistoryRow[];
 }
 
 function SustainabilityContent() {
   const { activeRestaurant } = useRestaurant();
   const [data, setData] = React.useState<SustainabilityResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [notice, setNotice] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const loadData = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
+    setError(null);
     try {
       const res = await fetch(
         `/api/v1/sustainability?restaurantId=${activeRestaurant.id}`,
@@ -52,8 +73,30 @@ function SustainabilityContent() {
   }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadData();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
+
+  async function handleSaveSnapshot() {
+    if (!activeRestaurant) return;
+    setSaving(true);
+    setNotice(null);
+    const res = await fetch("/api/v1/sustainability", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId: activeRestaurant.id }),
+    });
+    setSaving(false);
+    if (res.ok) {
+      setNotice("Saved current month sustainability snapshot to database.");
+      await loadData();
+    }
+  }
 
   if (loading) return <LoadingState />;
   if (error) return <ErrorState message={error} onRetry={loadData} />;
@@ -61,6 +104,22 @@ function SustainabilityContent() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-slate-600">
+          Reporting Month: <span className="font-semibold text-slate-900">{data.currentMonth}</span>
+        </div>
+        <Button size="sm" onClick={handleSaveSnapshot} disabled={saving}>
+          <Camera className="h-3.5 w-3.5" />
+          {saving ? "Saving Snapshot..." : "Save Monthly Snapshot"}
+        </Button>
+      </div>
+
+      {notice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#0f3d2e]">
+          {notice}
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-4">
@@ -122,6 +181,27 @@ function SustainabilityContent() {
           </CardContent>
         </Card>
       </div>
+
+      {data.history.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Monthly Sustainability Snapshots</CardTitle>
+            <CardDescription>Measured waste vs calculated food saved (kg)</CardDescription>
+          </CardHeader>
+          <CardContent className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data.history}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e4" vertical={false} />
+                <XAxis dataKey="metric_month" tick={{ fontSize: 11, fill: "#64748b" }} />
+                <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
+                <Tooltip />
+                <Bar dataKey="total_waste_kg" name="Measured Waste (kg)" fill="#64748b" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="food_saved_kg" name="Food Saved (kg)" fill="#10b981" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

@@ -98,8 +98,14 @@ async function ctxOrRpcCreate(
     p_seating_capacity: body.seating_capacity ?? null,
   });
 
-  if (!rpcRes.error || rpcRes.error.code !== "PGRST202") {
-    return rpcRes;
+  if (
+    !rpcRes.error ||
+    (rpcRes.error.code !== "PGRST202" &&
+      rpcRes.error.code !== "42883" &&
+      !rpcRes.error.message?.includes("create_restaurant_with_owner"))
+  ) {
+    const normalized = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
+    return { data: normalized ?? null, error: rpcRes.error };
   }
 
   // Fallback when 0003_rpc_helpers.sql hasn't been executed yet:
@@ -111,28 +117,30 @@ async function ctxOrRpcCreate(
     .maybeSingle();
 
   if (!existingProfile) {
-    const { error: profErr } = await supabase.from("profiles").insert({
-      id: user.id,
-      email: user.email || "",
-      full_name: String(user.user_metadata?.full_name || ""),
-    });
+    const { error: profErr } = await supabase.from("profiles").upsert(
+      {
+        id: user.id,
+        email: user.email || "",
+        full_name: String(user.user_metadata?.full_name || ""),
+      },
+      { onConflict: "id" }
+    );
     if (profErr) {
       return {
         data: null,
         error: new Error(
-          "Your profile record is missing and 0003_rpc_helpers.sql has not been executed yet. Please run supabase/migrations/0003_rpc_helpers.sql in the Supabase SQL Editor."
+          `Your profile record could not be created (${profErr.message}). Please run supabase/migrations/0003_rpc_helpers.sql in the Supabase SQL Editor.`
         ),
       };
     }
   }
 
-  const slug =
+  const baseSlug =
     body.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") +
-    "-" +
-    crypto.randomUUID().slice(0, 6);
+      .replace(/(^-|-$)/g, "") || "restaurant";
+  const slug = `${baseSlug}-${crypto.randomUUID().slice(0, 6)}`;
 
   const { data: restaurant, error: restErr } = await supabase
     .from("restaurants")
@@ -163,6 +171,7 @@ async function ctxOrRpcCreate(
   });
 
   if (memErr) {
+    await supabase.from("restaurants").delete().eq("id", restaurant.id);
     return { data: null, error: memErr };
   }
 
@@ -208,7 +217,8 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = updateRestaurantSchema.parse(await req.json());
     const ctx = await requireRestaurantContext(body.restaurantId, ["owner", "manager"]);
-    const { restaurantId: _unused, ...updates } = body;
+    const { restaurantId: restaurantIdInput, ...updates } = body;
+    void restaurantIdInput;
 
     const { data, error } = await ctx.supabase
       .from("restaurants")

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +15,21 @@ export default function LoginPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [resending, setResending] = React.useState(false);
+  const [needsVerification, setNeedsVerification] = React.useState(false);
+  const [notice, setNotice] = React.useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("verified") === "1"
+      ? "Your email address has been verified. Sign in to access your workspace."
+      : null;
+  });
+  const [error, setError] = React.useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("error") ===
+      "auth_callback_failed"
+      ? "The verification or recovery link is invalid or has expired. Request a new one below."
+      : null;
+  });
   const configured = isSupabaseBrowserConfigured();
 
   async function handleSubmit(e: React.FormEvent) {
@@ -25,6 +40,8 @@ export default function LoginPage() {
     }
     setLoading(true);
     setError(null);
+    setNotice(null);
+    setNeedsVerification(false);
     try {
       const supabase = createClient();
       const { error: authErr } = await supabase.auth.signInWithPassword({
@@ -35,9 +52,36 @@ export default function LoginPage() {
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed");
+      const msg = err instanceof Error ? err.message : "Sign in failed";
+      setError(msg);
+      if (/not confirmed|confirm your email/i.test(msg)) {
+        setNeedsVerification(true);
+      }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!configured || !email) return;
+    setResending(true);
+    setNotice(null);
+    try {
+      const supabase = createClient();
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+        },
+      });
+      if (resendErr) throw resendErr;
+      setNotice(`Verification link re-sent to ${email}. Please check your inbox.`);
+      setNeedsVerification(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to resend verification email");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -63,6 +107,11 @@ export default function LoginPage() {
           {!configured && (
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               Supabase is not configured. Copy <code>.env.example</code> to <code>.env.local</code> and add <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>.
+            </div>
+          )}
+          {notice && (
+            <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+              {notice}
             </div>
           )}
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -96,6 +145,19 @@ export default function LoginPage() {
               />
             </div>
             {error && <p className="text-xs text-red-600">{error}</p>}
+            {needsVerification && email && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleResendVerification}
+                disabled={resending}
+                className="w-full"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`} />
+                {resending ? "Sending verification..." : "Resend Verification Email"}
+              </Button>
+            )}
             <Button type="submit" disabled={loading} className="w-full">
               {loading ? "Signing in..." : "Sign in"}
             </Button>

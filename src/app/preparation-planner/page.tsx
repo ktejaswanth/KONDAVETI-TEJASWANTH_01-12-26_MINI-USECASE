@@ -46,7 +46,7 @@ function PrepPlannerContent() {
       shortfall: number;
     }>
   >([]);
-  const [planDate, setPlanDate] = React.useState(
+  const [planDate, setPlanDate] = React.useState(() =>
     new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
   );
   const [mealPeriod, setMealPeriod] = React.useState("all_day");
@@ -56,7 +56,6 @@ function PrepPlannerContent() {
 
   const loadData = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
     setError(null);
     try {
       const res = await fetch(
@@ -74,7 +73,13 @@ function PrepPlannerContent() {
   }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadData();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   useRestaurantRealtime(activeRestaurant?.id, ["preparation_plans"], loadData);
@@ -129,6 +134,25 @@ function PrepPlannerContent() {
         action: "toggle_item",
         itemId,
         isChecked: checked,
+      }),
+    });
+    await loadData();
+  }
+
+  async function handleActualUpdate(
+    itemId: string,
+    field: "approvedPrepServings" | "actualPreparedServings" | "actualServedServings",
+    value: number
+  ) {
+    if (!activeRestaurant || Number.isNaN(value) || value < 0) return;
+    await fetch("/api/v1/preparation-planner", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        restaurantId: activeRestaurant.id,
+        action: "update_actual",
+        itemId,
+        [field]: Math.round(value),
       }),
     });
     await loadData();
@@ -208,17 +232,19 @@ function PrepPlannerContent() {
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
-                      <th className="py-2 pr-3">Done</th>
+                      <th className="py-2 pr-2">Done</th>
                       <th className="py-2 pr-3">Menu Item</th>
-                      <th className="py-2 pr-3">Forecast Demand</th>
-                      <th className="py-2 pr-3">Recommended Prep</th>
-                      <th className="py-2">Leftover Risk</th>
+                      <th className="py-2 pr-3">Predicted</th>
+                      <th className="py-2 pr-3">Recommended</th>
+                      <th className="py-2 pr-3">Actual Prep</th>
+                      <th className="py-2 pr-3">Actual Served</th>
+                      <th className="py-2">Risk</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#eef2ef]">
                     {(activePlan.preparation_plan_items || []).map((item) => (
                       <tr key={item.id}>
-                        <td className="py-2.5 pr-3">
+                        <td className="py-2.5 pr-2">
                           <input
                             type="checkbox"
                             checked={item.is_checked}
@@ -229,11 +255,47 @@ function PrepPlannerContent() {
                         <td className="py-2.5 pr-3 font-medium text-slate-900">
                           {item.menu_items?.name || "Dish"}
                         </td>
-                        <td className="py-2.5 pr-3 tabular-nums">
-                          {Math.round(item.predicted_demand_servings)} servings
+                        <td className="py-2.5 pr-3 tabular-nums text-xs">
+                          {Math.round(item.predicted_demand_servings)}
                         </td>
                         <td className="py-2.5 pr-3 font-bold text-[#0f3d2e] tabular-nums">
-                          {item.recommended_prep_servings} servings
+                          {item.recommended_prep_servings}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <Input
+                            type="number"
+                            min="0"
+                            defaultValue={item.actual_prepared_servings ?? ""}
+                            placeholder="—"
+                            onBlur={(e) => {
+                              if (e.target.value !== "") {
+                                handleActualUpdate(
+                                  item.id,
+                                  "actualPreparedServings",
+                                  Number(e.target.value)
+                                );
+                              }
+                            }}
+                            className="h-7 w-20 text-xs tabular-nums"
+                          />
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <Input
+                            type="number"
+                            min="0"
+                            defaultValue={item.actual_served_servings ?? ""}
+                            placeholder="—"
+                            onBlur={(e) => {
+                              if (e.target.value !== "") {
+                                handleActualUpdate(
+                                  item.id,
+                                  "actualServedServings",
+                                  Number(e.target.value)
+                                );
+                              }
+                            }}
+                            className="h-7 w-20 text-xs tabular-nums"
+                          />
                         </td>
                         <td className="py-2.5">
                           <Badge
@@ -302,7 +364,7 @@ export default function PreparationPlannerPage() {
   return (
     <AppShell
       title="Smart Food Preparation Planner"
-      subtitle="SciPy-optimized batch quantities constrained by available inventory and waste history"
+      subtitle="SciPy-optimized batch quantities constrained by available inventory and actual-vs-predicted tracking"
     >
       <PrepPlannerContent />
     </AppShell>

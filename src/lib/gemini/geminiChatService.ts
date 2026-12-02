@@ -32,7 +32,7 @@ export async function runGeminiAssistantTurn(params: {
   history: Array<{ role: "user" | "assistant"; content: string }>;
   onChunk?: (textDelta: string) => void;
 }): Promise<ChatTurnResult> {
-  enforceGeminiRateLimit(params.restaurantId, params.userId);
+  await enforceGeminiRateLimit(params.restaurantId, params.userId, params.supabase);
   const { client, defaultModel, timeoutMs, maxOutputTokens } = getGeminiClient();
   const startedAt = Date.now();
 

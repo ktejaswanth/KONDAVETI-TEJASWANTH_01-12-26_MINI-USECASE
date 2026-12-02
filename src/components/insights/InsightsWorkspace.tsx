@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertTriangle, DollarSign, Loader2, Sparkles, UtensilsCrossed } from "lucide-react";
+import { AlertTriangle, Check, DollarSign, Loader2, Sparkles, UtensilsCrossed } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
@@ -43,10 +43,28 @@ interface AnomalyEvent {
   status: string;
 }
 
+interface MenuStatItem {
+  id: string;
+  name: string;
+  selling_price: number;
+  costPerServing: number;
+  marginPct: number;
+}
+
+interface WasteAnalyticsSnapshot {
+  kpis: { financialLoss: number; totalWasteKg: number; totalRevenue: number };
+  charts: {
+    wasteByCategory: Array<{ category: string; wasteKg: number }>;
+    mostWastedDishes: Array<{ name: string; wasteKg: number; cost: number }>;
+  };
+}
+
 function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
   const { activeRestaurant } = useRestaurant();
   const [recommendations, setRecommendations] = React.useState<Recommendation[]>([]);
   const [anomalies, setAnomalies] = React.useState<AnomalyEvent[]>([]);
+  const [menuItems, setMenuItems] = React.useState<MenuStatItem[]>([]);
+  const [analytics, setAnalytics] = React.useState<WasteAnalyticsSnapshot | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [generating, setGenerating] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -54,17 +72,27 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
 
   const loadData = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/v1/ai/recommendations?restaurantId=${activeRestaurant.id}`,
-        { cache: "no-store" }
-      );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load AI insights");
+      const [recRes, menuRes, anaRes] = await Promise.all([
+        fetch(`/api/v1/ai/recommendations?restaurantId=${activeRestaurant.id}`, {
+          cache: "no-store",
+        }),
+        fetch(`/api/v1/menu?restaurantId=${activeRestaurant.id}`, { cache: "no-store" }),
+        fetch(`/api/v1/waste/analytics?restaurantId=${activeRestaurant.id}&days=30`, {
+          cache: "no-store",
+        }),
+      ]);
+      const [json, menuJson, anaJson] = await Promise.all([
+        recRes.json(),
+        menuRes.json(),
+        anaRes.json(),
+      ]);
+      if (!recRes.ok) throw new Error(json.error || "Failed to load AI insights");
       setRecommendations(json.recommendations || []);
       setAnomalies(json.anomalies || []);
+      setMenuItems(menuJson.items || []);
+      if (anaRes.ok) setAnalytics(anaJson);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading AI insights");
     } finally {
@@ -73,7 +101,13 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
   }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadData();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   async function handleRunAnalysis() {
@@ -105,13 +139,35 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
     }
   }
 
+  async function handleAnomalyStatus(
+    anomalyId: string,
+    status: "acknowledged" | "resolved" | "dismissed"
+  ) {
+    if (!activeRestaurant) return;
+    const res = await fetch("/api/v1/ai/recommendations", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        restaurantId: activeRestaurant.id,
+        anomalyId,
+        status,
+      }),
+    });
+    if (res.ok) await loadData();
+  }
+
   const filteredRecs = recommendations.filter((r) => {
     if (activeTab === "menu") return r.category === "menu";
     if (activeTab === "cost") return r.category === "cost" || r.category === "waste_reduction";
     return true;
   });
 
-  const tabs: Array<{ id: InsightTab; label: string; href: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const tabs: Array<{
+    id: InsightTab;
+    label: string;
+    href: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: "all", label: "All Insights", href: "/ai-insights", icon: Sparkles },
     { id: "menu", label: "Menu Optimization", href: "/ai-insights/menu", icon: UtensilsCrossed },
     { id: "anomalies", label: "Waste Anomalies", href: "/ai-insights/anomalies", icon: AlertTriangle },
@@ -166,6 +222,93 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
 
       {error && <ErrorState message={error} onRetry={loadData} />}
 
+      {/* Tab-specific analytical summaries from PostgreSQL */}
+      {activeTab === "menu" && menuItems.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Menu Performance & Margin Matrix</CardTitle>
+            <CardDescription>
+              Historical menu economics reviewed before approving any AI menu suggestions
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#e2e8e4] text-slate-500">
+                  <th className="py-2 pr-3">Dish</th>
+                  <th className="py-2 pr-3">Selling Price</th>
+                  <th className="py-2 pr-3">Cost / Serving</th>
+                  <th className="py-2">Gross Margin</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#eef2ef]">
+                {menuItems.map((m) => (
+                  <tr key={m.id}>
+                    <td className="py-2 pr-3 font-medium text-slate-900">{m.name}</td>
+                    <td className="py-2 pr-3 tabular-nums">
+                      {formatCurrency(m.selling_price, activeRestaurant?.currency)}
+                    </td>
+                    <td className="py-2 pr-3 tabular-nums">
+                      {formatCurrency(m.costPerServing, activeRestaurant?.currency)}
+                    </td>
+                    <td className="py-2">
+                      <Badge variant={m.marginPct >= 65 ? "success" : "warning"}>
+                        {m.marginPct}%
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeTab === "cost" && analytics && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-xs text-slate-500">30-Day Waste Financial Loss</div>
+              <div className="mt-1 text-2xl font-bold text-red-700 tabular-nums">
+                {formatCurrency(analytics.kpis.financialLoss, activeRestaurant?.currency)}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500">
+                Across {analytics.kpis.totalWasteKg} kg measured waste
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-xs text-slate-500">Waste as % of Revenue</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
+                {analytics.kpis.totalRevenue > 0
+                  ? `${((analytics.kpis.financialLoss / analytics.kpis.totalRevenue) * 100).toFixed(1)}%`
+                  : "0%"}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500">
+                Revenue: {formatCurrency(analytics.kpis.totalRevenue, activeRestaurant?.currency)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-xs text-slate-500">Top Loss Dish (30d)</div>
+              <div className="mt-1 text-lg font-bold text-[#0f3d2e] truncate">
+                {analytics.charts.mostWastedDishes[0]?.name || "None"}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500">
+                {analytics.charts.mostWastedDishes[0]
+                  ? formatCurrency(
+                      analytics.charts.mostWastedDishes[0].cost,
+                      activeRestaurant?.currency
+                    )
+                  : "No dish loss recorded"}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {loading ? (
         <LoadingState />
       ) : activeTab === "anomalies" ? (
@@ -182,9 +325,16 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle>{a.affected_entity_name}</CardTitle>
-                    <Badge variant={a.severity === "critical" || a.severity === "high" ? "danger" : "warning"}>
-                      {a.severity}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline">{a.status}</Badge>
+                      <Badge
+                        variant={
+                          a.severity === "critical" || a.severity === "high" ? "danger" : "warning"
+                        }
+                      >
+                        {a.severity}
+                      </Badge>
+                    </div>
                   </div>
                   <CardDescription>
                     {a.anomaly_category.replace(/_/g, " ")} • {formatDateTime(a.detected_at)}
@@ -214,6 +364,32 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
                     <span className="font-semibold">Suggested investigation: </span>
                     {a.suggested_investigation}
                   </div>
+                  {a.status === "open" && (
+                    <div className="flex items-center gap-2 pt-2 border-t border-[#eef2ef]">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleAnomalyStatus(a.id, "acknowledged")}
+                      >
+                        Acknowledge
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="emerald"
+                        onClick={() => handleAnomalyStatus(a.id, "resolved")}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Resolve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleAnomalyStatus(a.id, "dismissed")}
+                      >
+                        Dismiss
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ))}

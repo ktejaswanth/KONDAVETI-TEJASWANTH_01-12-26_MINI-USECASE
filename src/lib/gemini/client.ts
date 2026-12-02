@@ -1,7 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { getServerEnv } from "@/lib/env";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimitDistributed } from "@/lib/security/rate-limit";
 
 export class GeminiServiceError extends Error {
   code:
@@ -56,10 +57,19 @@ export function getGeminiClient(): {
   };
 }
 
-export function enforceGeminiRateLimit(restaurantId: string, userId: string) {
+export async function enforceGeminiRateLimit(
+  restaurantId: string,
+  userId: string,
+  supabase?: SupabaseClient
+) {
   const env = getServerEnv();
-  const key = `gemini:${restaurantId}:${userId}`;
-  const result = checkRateLimit(key, env.geminiRateLimitPerMin);
+  const result = await checkRateLimitDistributed({
+    scope: "gemini",
+    restaurantId,
+    userId,
+    limitPerMinute: env.geminiRateLimitPerMin,
+    supabase,
+  });
   if (!result.allowed) {
     throw new GeminiServiceError(
       `AI request rate limit exceeded. Try again in ${Math.ceil(result.resetMs / 1000)}s.`,
@@ -141,46 +151,68 @@ export async function generateStructuredGeminiResponse<T>(params: {
   prompt: string;
   schema: z.ZodType<T>;
   useReasoningModel?: boolean;
+  supabase?: SupabaseClient;
 }): Promise<{ data: T; usage: GeminiUsageMetadata }> {
-  enforceGeminiRateLimit(params.restaurantId, params.userId);
+  await enforceGeminiRateLimit(params.restaurantId, params.userId, params.supabase);
   const { client, defaultModel, reasoningModel, timeoutMs, maxOutputTokens } =
     getGeminiClient();
-  const modelId = params.useReasoningModel ? reasoningModel : defaultModel;
+  const primaryModel = params.useReasoningModel ? reasoningModel : defaultModel;
+  const candidateModels = Array.from(
+    new Set([primaryModel, defaultModel, "gemini-3.5-flash-lite"].filter(Boolean))
+  );
   const startedAt = Date.now();
+  let lastError: unknown = null;
 
-  try {
-    const response = await withGeminiTimeout(
-      client.models.generateContent({
-        model: modelId,
-        contents: params.prompt,
-        config: {
-          systemInstruction: params.systemInstruction,
-          responseMimeType: "application/json",
-          temperature: 0.2,
-          maxOutputTokens,
-        },
-      }),
-      timeoutMs
-    );
+  for (const modelId of candidateModels) {
+    try {
+      const response = await withGeminiTimeout(
+        client.models.generateContent({
+          model: modelId,
+          contents: params.prompt,
+          config: {
+            systemInstruction: params.systemInstruction,
+            responseMimeType: "application/json",
+            temperature: 0.2,
+            maxOutputTokens,
+          },
+        }),
+        timeoutMs
+      );
 
-    const text = response.text || "";
-    const data = parseAndValidateGeminiJson(text, params.schema);
+      const text = response.text || "";
+      const data = parseAndValidateGeminiJson(text, params.schema);
 
-    const usage: GeminiUsageMetadata = {
-      modelId,
-      promptTokens: response.usageMetadata?.promptTokenCount,
-      candidatesTokens: response.usageMetadata?.candidatesTokenCount,
-      totalTokens: response.usageMetadata?.totalTokenCount,
-      latencyMs: Date.now() - startedAt,
-    };
+      const usage: GeminiUsageMetadata = {
+        modelId,
+        promptTokens: response.usageMetadata?.promptTokenCount,
+        candidatesTokens: response.usageMetadata?.candidatesTokenCount,
+        totalTokens: response.usageMetadata?.totalTokenCount,
+        latencyMs: Date.now() - startedAt,
+      };
 
-    return { data, usage };
-  } catch (err) {
-    if (err instanceof GeminiServiceError) throw err;
-    throw new GeminiServiceError(
-      `Gemini API call failed: ${err instanceof Error ? err.message : "unknown error"}`,
-      "API_ERROR",
-      502
-    );
+      return { data, usage };
+    } catch (err) {
+      if (err instanceof GeminiServiceError && err.code === "VALIDATION_ERROR") {
+        throw err;
+      }
+      lastError = err;
+      const errStatus =
+        typeof err === "object" && err !== null && "status" in err
+          ? Number((err as { status?: number }).status)
+          : 0;
+      const isTransientModelIssue =
+        errStatus === 503 ||
+        errStatus === 429 ||
+        errStatus === 404 ||
+        (err instanceof GeminiServiceError && err.code === "TIMEOUT");
+      if (!isTransientModelIssue) break;
+    }
   }
+
+  if (lastError instanceof GeminiServiceError) throw lastError;
+  throw new GeminiServiceError(
+    `Gemini API call failed: ${lastError instanceof Error ? lastError.message : "unknown error"}`,
+    "API_ERROR",
+    502
+  );
 }

@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { handleApiError } from "@/lib/api/response";
 import { calculateWasteCost } from "@/lib/calculations/operations";
 import { createWasteRecordSchema } from "@/lib/security/validation";
 import { requireRestaurantContext } from "@/lib/supabase/server";
+
+const updateWasteRecordSchema = createWasteRecordSchema.partial().extend({
+  id: z.string().uuid(),
+});
 
 export async function GET(req: NextRequest) {
   try {
@@ -83,6 +88,66 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ record: data }, { status: 201 });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = updateWasteRecordSchema.parse(await req.json());
+    const ctx = await requireRestaurantContext(body.restaurantId);
+
+    const updates: Record<string, unknown> = {};
+    if (body.menuItemId !== undefined) updates.menu_item_id = body.menuItemId;
+    if (body.ingredientId !== undefined) updates.ingredient_id = body.ingredientId;
+    if (body.wasteCategory !== undefined) updates.waste_category = body.wasteCategory;
+    if (body.quantityWastedKg !== undefined) updates.quantity_wasted_kg = body.quantityWastedKg;
+    if (body.estimatedCost !== undefined) updates.estimated_cost = body.estimatedCost;
+    if (body.servingsWasted !== undefined) updates.servings_wasted = body.servingsWasted;
+    if (body.mealPeriod !== undefined) updates.meal_period = body.mealPeriod;
+    if (body.reasonNotes !== undefined) updates.reason_notes = body.reasonNotes;
+
+    if (
+      body.estimatedCost === undefined &&
+      body.quantityWastedKg !== undefined &&
+      body.ingredientId
+    ) {
+      const { data: ing } = await ctx.supabase
+        .from("ingredients")
+        .select("unit_cost")
+        .eq("id", body.ingredientId)
+        .eq("restaurant_id", ctx.restaurantId)
+        .maybeSingle();
+      if (ing) {
+        updates.estimated_cost = calculateWasteCost(
+          body.quantityWastedKg,
+          Number(ing.unit_cost)
+        );
+      }
+    }
+
+    const { data, error } = await ctx.supabase
+      .from("waste_records")
+      .update(updates)
+      .eq("id", body.id)
+      .eq("restaurant_id", ctx.restaurantId)
+      .is("deleted_at", null)
+      .select("*, menu_items(id, name), ingredients(id, name)")
+      .single();
+
+    if (error) throw error;
+
+    await ctx.supabase.from("audit_logs").insert({
+      restaurant_id: ctx.restaurantId,
+      actor_id: ctx.userId,
+      action: "waste.updated",
+      entity_type: "waste_records",
+      entity_id: data.id,
+      metadata: updates,
+    });
+
+    return NextResponse.json({ record: data });
   } catch (err) {
     return handleApiError(err);
   }

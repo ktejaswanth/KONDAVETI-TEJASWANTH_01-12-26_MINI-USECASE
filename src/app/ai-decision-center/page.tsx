@@ -1,20 +1,13 @@
 "use client";
 
 import * as React from "react";
-import {
-  Check,
-  Clock,
-  Eye,
-  Loader2,
-  ShieldCheck,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { Check, Clock, Eye, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/input";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state-views";
 import { useRestaurantRealtime } from "@/lib/hooks/useRestaurantRealtime";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
@@ -71,11 +64,15 @@ function DecisionCenterContent() {
   const [generating, setGenerating] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [evidenceModal, setEvidenceModal] = React.useState<DecisionRecommendation | null>(null);
+  const [confirmDecision, setConfirmDecision] = React.useState<{
+    rec: DecisionRecommendation;
+    action: "approve" | "reject";
+  } | null>(null);
+  const [decisionNotes, setDecisionNotes] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
 
   const loadData = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
     setError(null);
     try {
       const res = await fetch(
@@ -94,7 +91,13 @@ function DecisionCenterContent() {
   }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadData();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   useRestaurantRealtime(activeRestaurant?.id, ["ai_recommendations"], loadData);
@@ -121,7 +124,8 @@ function DecisionCenterContent() {
 
   async function handleDecision(
     id: string,
-    action: "approve" | "reject" | "under_review" | "completed"
+    action: "approve" | "reject" | "under_review" | "completed",
+    notes?: string
   ) {
     if (!activeRestaurant) return;
     setBusyId(id);
@@ -132,7 +136,7 @@ function DecisionCenterContent() {
         res = await fetch(`/api/v1/ai/decisions/${id}/${action}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ restaurantId: activeRestaurant.id }),
+          body: JSON.stringify({ restaurantId: activeRestaurant.id, notes }),
         });
       } else {
         res = await fetch("/api/v1/ai/decisions", {
@@ -142,6 +146,7 @@ function DecisionCenterContent() {
             restaurantId: activeRestaurant.id,
             recommendationId: id,
             status: action,
+            notes,
           }),
         });
       }
@@ -157,7 +162,6 @@ function DecisionCenterContent() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <Card className="border-[#0f3d2e]/20 bg-white">
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="space-y-1">
@@ -271,7 +275,10 @@ function DecisionCenterContent() {
                             size="sm"
                             variant="emerald"
                             disabled={busyId === rec.id || rec.status === "approved"}
-                            onClick={() => handleDecision(rec.id, "approve")}
+                            onClick={() => {
+                              setDecisionNotes("");
+                              setConfirmDecision({ rec, action: "approve" });
+                            }}
                           >
                             <Check className="h-3.5 w-3.5" />
                             Approve
@@ -280,7 +287,10 @@ function DecisionCenterContent() {
                             size="sm"
                             variant="outline"
                             disabled={busyId === rec.id || rec.status === "rejected"}
-                            onClick={() => handleDecision(rec.id, "reject")}
+                            onClick={() => {
+                              setDecisionNotes("");
+                              setConfirmDecision({ rec, action: "reject" });
+                            }}
                           >
                             <X className="h-3.5 w-3.5 text-red-600" />
                             Reject
@@ -318,6 +328,52 @@ function DecisionCenterContent() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Confirm Approve / Reject Modal */}
+      {confirmDecision && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader>
+              <CardTitle>
+                {confirmDecision.action === "approve" ? "Approve" : "Reject"} Recommendation
+              </CardTitle>
+              <CardDescription>{confirmDecision.rec.title}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Manager Audit Notes (optional)
+                </label>
+                <Textarea
+                  rows={2}
+                  placeholder="Document reasoning or kitchen instructions..."
+                  value={decisionNotes}
+                  onChange={(e) => setDecisionNotes(e.target.value)}
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setConfirmDecision(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant={confirmDecision.action === "approve" ? "emerald" : "destructive"}
+                  onClick={async () => {
+                    const target = confirmDecision;
+                    setConfirmDecision(null);
+                    await handleDecision(
+                      target.rec.id,
+                      target.action,
+                      decisionNotes.trim() || undefined
+                    );
+                  }}
+                >
+                  Confirm {confirmDecision.action === "approve" ? "Approval" : "Rejection"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       )}
 
@@ -364,6 +420,9 @@ function DecisionCenterContent() {
                     <Badge variant={log.action === "approved" ? "success" : "secondary"}>
                       {log.action.replace("_", " ")}
                     </Badge>
+                    {log.notes && (
+                      <span className="ml-2 text-slate-500">({log.notes})</span>
+                    )}
                   </div>
                   <div className="text-slate-500">
                     {log.profiles?.full_name || log.profiles?.email || "Manager"} •{" "}

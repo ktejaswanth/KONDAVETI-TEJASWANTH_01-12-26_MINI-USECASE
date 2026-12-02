@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, BellRing, Check, CheckCheck } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
@@ -30,17 +30,25 @@ function NotificationsContent() {
 
   const loadData = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
-    const res = await fetch(`/api/v1/notifications?restaurantId=${activeRestaurant.id}`, {
-      cache: "no-store",
-    });
-    const json = await res.json();
-    setItems(json.notifications || []);
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/v1/notifications?restaurantId=${activeRestaurant.id}`, {
+        cache: "no-store",
+      });
+      const json = await res.json();
+      setItems(json.notifications || []);
+    } finally {
+      setLoading(false);
+    }
   }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadData();
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadData();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   useRestaurantRealtime(activeRestaurant?.id, ["notifications"], loadData);
@@ -55,16 +63,42 @@ function NotificationsContent() {
     await loadData();
   }
 
+  async function markOneRead(notificationId: string) {
+    if (!activeRestaurant) return;
+    await fetch("/api/v1/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId: activeRestaurant.id, notificationId }),
+    });
+    await loadData();
+  }
+
+  async function scanInventoryAlerts() {
+    if (!activeRestaurant) return;
+    await fetch("/api/v1/inventory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId: activeRestaurant.id, action: "scan_alerts" }),
+    });
+    await loadData();
+  }
+
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
         <CardTitle>Restaurant Alerts & Activity</CardTitle>
-        {items.some((i) => !i.is_read) && (
-          <Button variant="outline" size="sm" onClick={markAllRead}>
-            <CheckCheck className="h-3.5 w-3.5" />
-            Mark all read
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={scanInventoryAlerts}>
+            <BellRing className="h-3.5 w-3.5 text-amber-600" />
+            Evaluate Stock Alerts
           </Button>
-        )}
+          {items.some((i) => !i.is_read) && (
+            <Button variant="outline" size="sm" onClick={markAllRead}>
+              <CheckCheck className="h-3.5 w-3.5" />
+              Mark all read
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -81,7 +115,7 @@ function NotificationsContent() {
               <div
                 key={n.id}
                 className={`flex flex-wrap items-center justify-between gap-3 py-3 ${
-                  n.is_read ? "opacity-70" : ""
+                  n.is_read ? "opacity-65" : ""
                 }`}
               >
                 <div className="space-y-0.5">
@@ -104,9 +138,23 @@ function NotificationsContent() {
                 <div className="flex items-center gap-3 text-xs text-slate-500">
                   <span>{formatDateTime(n.created_at)}</span>
                   {n.action_url && (
-                    <Link href={n.action_url} className="text-emerald-700 font-medium hover:underline">
+                    <Link
+                      href={n.action_url}
+                      className="text-emerald-700 font-medium hover:underline"
+                    >
                       View
                     </Link>
+                  )}
+                  {!n.is_read && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => markOneRead(n.id)}
+                      className="h-7 px-2 text-xs"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Read
+                    </Button>
                   )}
                 </div>
               </div>

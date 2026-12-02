@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Boxes, RefreshCw } from "lucide-react";
+import { BellRing, Boxes, Loader2, Pencil, RefreshCw, Sparkles, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,16 @@ interface InventoryRow {
   };
 }
 
+interface GeminiRiskResult {
+  summary: string;
+  atRiskItems: Array<{
+    ingredientName: string;
+    whyAtRisk: string;
+    dependentDishes: string[];
+    operationalImpact: string;
+  }>;
+}
+
 function InventoryContent() {
   const { activeRestaurant } = useRestaurant();
   const [rows, setRows] = React.useState<InventoryRow[]>([]);
@@ -45,6 +55,7 @@ function InventoryContent() {
   const [horizonDays, setHorizonDays] = React.useState<number | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
 
   // Stock adjustment form
   const [ingredientId, setIngredientId] = React.useState("");
@@ -53,9 +64,17 @@ function InventoryContent() {
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
+  // Incoming/Expiry modal
+  const [metaRow, setMetaRow] = React.useState<InventoryRow | null>(null);
+  const [incomingQty, setIncomingQty] = React.useState("0");
+  const [expiryDate, setExpiryDate] = React.useState("");
+
+  // Gemini risk explanation
+  const [explaining, setExplaining] = React.useState(false);
+  const [riskAnalysis, setRiskAnalysis] = React.useState<GeminiRiskResult | null>(null);
+
   const loadData = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/v1/inventory?restaurantId=${activeRestaurant.id}`, {
@@ -66,20 +85,25 @@ function InventoryContent() {
       setRows(json.inventory || []);
       setTransactions(json.recentTransactions || []);
       setHorizonDays(json.forecastHorizonDays);
-      if (json.inventory?.[0] && !ingredientId) {
-        setIngredientId(json.inventory[0].ingredient.id);
+      if (json.inventory?.[0]) {
+        setIngredientId((prev) => prev || json.inventory[0].ingredient.id);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading inventory");
     } finally {
       setLoading(false);
     }
-  }, [activeRestaurant, ingredientId]);
+  }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRestaurant?.id]);
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadData();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadData]);
 
   useRestaurantRealtime(activeRestaurant?.id, ["inventory"], loadData);
 
@@ -87,6 +111,7 @@ function InventoryContent() {
     e.preventDefault();
     if (!activeRestaurant || !ingredientId) return;
     setSaving(true);
+    setNotice(null);
     try {
       const res = await fetch("/api/v1/inventory/adjust", {
         method: "POST",
@@ -103,6 +128,7 @@ function InventoryContent() {
       if (!res.ok) throw new Error(json.error || "Adjustment failed");
       setNewQuantity("");
       setNotes("");
+      setNotice("Stock adjusted and logged to transaction ledger.");
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Adjustment failed");
@@ -111,8 +137,67 @@ function InventoryContent() {
     }
   }
 
+  async function handleSaveMeta(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeRestaurant || !metaRow) return;
+    const res = await fetch("/api/v1/inventory", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        restaurantId: activeRestaurant.id,
+        inventoryId: metaRow.id,
+        incomingOrderQuantity: Number(incomingQty || 0),
+        nearestExpiryDate: expiryDate || null,
+      }),
+    });
+    if (res.ok) {
+      setMetaRow(null);
+      await loadData();
+    }
+  }
+
+  async function handleScanAlerts() {
+    if (!activeRestaurant) return;
+    setNotice(null);
+    const res = await fetch("/api/v1/inventory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId: activeRestaurant.id, action: "scan_alerts" }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setNotice(`Evaluated inventory: generated ${json.created} notification alert(s).`);
+    }
+  }
+
+  async function handleExplainRisk() {
+    if (!activeRestaurant) return;
+    setExplaining(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: activeRestaurant.id, action: "explain_risk" }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to analyze inventory risk");
+      setRiskAnalysis(json.explanation);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gemini risk analysis failed");
+    } finally {
+      setExplaining(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
+      {notice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#0f3d2e]">
+          {notice}
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-4 h-fit">
           <CardHeader>
@@ -178,7 +263,7 @@ function InventoryContent() {
         </Card>
 
         <Card className="lg:col-span-8">
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
             <div>
               <CardTitle>Smart Inventory Prediction & Replenishment</CardTitle>
               <CardDescription>
@@ -187,10 +272,23 @@ function InventoryContent() {
                   : "Run a demand forecast to compute predicted ingredient usage & days remaining"}
               </CardDescription>
             </div>
-            <Button variant="outline" size="sm" onClick={loadData}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" onClick={handleScanAlerts}>
+                <BellRing className="h-3.5 w-3.5 text-amber-600" />
+                Scan Alerts
+              </Button>
+              <Button size="sm" onClick={handleExplainRisk} disabled={explaining}>
+                {explaining ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                Explain Stock Risk
+              </Button>
+              <Button variant="outline" size="sm" onClick={loadData}>
+                <RefreshCw className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -209,11 +307,12 @@ function InventoryContent() {
                   <thead>
                     <tr className="border-b border-[#e2e8e4] text-xs text-slate-500">
                       <th className="py-2 pr-3">Ingredient</th>
-                      <th className="py-2 pr-3">On Hand</th>
+                      <th className="py-2 pr-3">On Hand / Incoming</th>
                       <th className="py-2 pr-3">Expected Usage</th>
                       <th className="py-2 pr-3">Days Left</th>
                       <th className="py-2 pr-3">Suggested Order</th>
-                      <th className="py-2">Status</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#eef2ef]">
@@ -228,7 +327,14 @@ function InventoryContent() {
                           )}
                         </td>
                         <td className="py-2.5 pr-3 tabular-nums">
-                          {formatNumber(r.quantity_on_hand, 2)} {r.ingredient.unit}
+                          <div>
+                            {formatNumber(r.quantity_on_hand, 2)} {r.ingredient.unit}
+                          </div>
+                          {r.incoming_order_quantity > 0 && (
+                            <div className="text-[11px] text-emerald-700">
+                              +{formatNumber(r.incoming_order_quantity, 2)} incoming
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5 pr-3 tabular-nums">
                           {formatNumber(r.prediction.expectedUsage, 2)} {r.ingredient.unit}
@@ -243,7 +349,7 @@ function InventoryContent() {
                             ? `${formatNumber(r.prediction.suggestedReplenishment, 2)} ${r.ingredient.unit} (${formatCurrency(r.prediction.estimatedOrderCost, activeRestaurant?.currency)})`
                             : "0"}
                         </td>
-                        <td className="py-2.5">
+                        <td className="py-2.5 pr-3">
                           <Badge
                             variant={
                               r.prediction.status === "critical"
@@ -258,6 +364,20 @@ function InventoryContent() {
                             {r.prediction.status}
                           </Badge>
                         </td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMetaRow(r);
+                              setIncomingQty(String(r.incoming_order_quantity || 0));
+                              setExpiryDate(r.nearest_expiry_date || "");
+                            }}
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            title="Edit incoming PO & expiry date"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -267,6 +387,33 @@ function InventoryContent() {
           </CardContent>
         </Card>
       </div>
+
+      {riskAnalysis && (
+        <Card className="border-emerald-200 bg-emerald-50/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-[#0f3d2e]">
+              <Sparkles className="h-4 w-4 text-emerald-600" />
+              Gemini Inventory Risk & Menu Dependency Analysis
+            </CardTitle>
+            <CardDescription>{riskAnalysis.summary}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-2">
+            {riskAnalysis.atRiskItems.map((item, idx) => (
+              <div key={idx} className="rounded-lg border border-[#e2e8e4] bg-white p-3.5 text-xs space-y-1.5">
+                <div className="font-semibold text-slate-900">{item.ingredientName}</div>
+                <p className="text-slate-600">{item.whyAtRisk}</p>
+                <div className="text-slate-700">
+                  <strong>Dependent dishes:</strong>{" "}
+                  {item.dependentDishes.length > 0 ? item.dependentDishes.join(", ") : "General"}
+                </div>
+                <div className="text-amber-800">
+                  <strong>Operational impact:</strong> {item.operationalImpact}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -304,6 +451,51 @@ function InventoryContent() {
           )}
         </CardContent>
       </Card>
+
+      {metaRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <Card className="w-full max-w-sm">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Update {metaRow.ingredient.name}</CardTitle>
+              <Button variant="ghost" size="icon" onClick={() => setMetaRow(null)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSaveMeta} className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Incoming Order Quantity ({metaRow.ingredient.unit})
+                  </label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={incomingQty}
+                    onChange={(e) => setIncomingQty(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Nearest Expiry Date
+                  </label>
+                  <Input
+                    type="date"
+                    value={expiryDate}
+                    onChange={(e) => setExpiryDate(e.target.value)}
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setMetaRow(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">Save</Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

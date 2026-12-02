@@ -72,3 +72,69 @@ export async function POST(req: NextRequest) {
     return handleApiError(err);
   }
 }
+
+const updateIngredientSchema = ingredientSchema.partial().extend({
+  id: z.string().uuid(),
+});
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = updateIngredientSchema.parse(await req.json());
+    const ctx = await requireRestaurantContext(body.restaurantId, [
+      "owner",
+      "manager",
+      "inventory_manager",
+    ]);
+
+    const updates: Record<string, unknown> = {};
+    if (body.name !== undefined) updates.name = body.name;
+    if (body.category !== undefined) updates.category = body.category;
+    if (body.unit !== undefined) updates.unit = body.unit;
+    if (body.unitCost !== undefined) updates.unit_cost = body.unitCost;
+    if (body.parLevel !== undefined) updates.par_level = body.parLevel;
+    if (body.safetyStock !== undefined) updates.safety_stock = body.safetyStock;
+    if (body.shelfLifeDays !== undefined) updates.shelf_life_days = body.shelfLifeDays;
+    if (body.storageType !== undefined) updates.storage_type = body.storageType;
+    if (body.supplierName !== undefined) updates.supplier_name = body.supplierName;
+
+    const { data, error } = await ctx.supabase
+      .from("ingredients")
+      .update(updates)
+      .eq("id", body.id)
+      .eq("restaurant_id", ctx.restaurantId)
+      .is("deleted_at", null)
+      .select("*")
+      .single();
+
+    if (error) throw error;
+    return NextResponse.json({ ingredient: data });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const id = req.nextUrl.searchParams.get("id");
+    const restaurantId = req.nextUrl.searchParams.get("restaurantId");
+    if (!id) {
+      return NextResponse.json({ error: "id is required" }, { status: 400 });
+    }
+    const ctx = await requireRestaurantContext(restaurantId, [
+      "owner",
+      "manager",
+      "inventory_manager",
+    ]);
+
+    const { error } = await ctx.supabase
+      .from("ingredients")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("restaurant_id", ctx.restaurantId);
+
+    if (error) throw error;
+    return NextResponse.json({ deleted: true });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

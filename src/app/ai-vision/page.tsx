@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import * as React from "react";
 import { Camera, CheckCircle2, Info, Loader2, Upload } from "lucide-react";
@@ -54,7 +55,6 @@ function AiVisionContent() {
 
   const loadHistory = React.useCallback(async () => {
     if (!activeRestaurant) return;
-    setLoading(true);
     try {
       const [imgRes, menuRes] = await Promise.all([
         fetch(`/api/v1/ai/vision/analyze?restaurantId=${activeRestaurant.id}`, {
@@ -66,20 +66,23 @@ function AiVisionContent() {
       if (!imgRes.ok) throw new Error(imgJson.error || "Failed to load vision history");
       setImages(imgJson.images || []);
       setMenuItems(menuJson.items || []);
-      if (!activeImage && imgJson.images?.[0]) {
-        setActiveImage(imgJson.images[0]);
-      }
+      setActiveImage((prev) => prev || imgJson.images?.[0] || null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load AI vision records");
     } finally {
       setLoading(false);
     }
-  }, [activeRestaurant, activeImage]);
+  }, [activeRestaurant]);
 
   React.useEffect(() => {
-    loadHistory();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRestaurant?.id]);
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await loadHistory();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadHistory]);
 
   useRestaurantRealtime(activeRestaurant?.id, ["ai_analysis_jobs"], loadHistory);
 

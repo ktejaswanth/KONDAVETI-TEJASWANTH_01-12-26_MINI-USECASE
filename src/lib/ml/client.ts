@@ -27,11 +27,26 @@ async function callMlService<T>(
       headers.set("X-AI-Service-Secret", env.aiServiceSecret);
     }
 
-    const res = await fetch(`${env.aiServiceUrl.replace(/\/$/, "")}${path}`, {
+    const targetUrl = `${env.aiServiceUrl.replace(/\/$/, "")}${path}`;
+    const reqInit: RequestInit = {
       ...init,
       headers,
       signal: controller.signal,
-    });
+    };
+
+    let res: Response;
+    try {
+      res = await fetch(targetUrl, reqInit);
+    } catch (fetchErr) {
+      if (targetUrl.startsWith("http://localhost:") || targetUrl.startsWith("http://localhost/")) {
+        res = await fetch(
+          targetUrl.replace("http://localhost", "http://127.0.0.1"),
+          reqInit
+        );
+      } else {
+        throw fetchErr;
+      }
+    }
 
     if (!res.ok) {
       const body = await res.text();
