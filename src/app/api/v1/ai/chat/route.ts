@@ -87,12 +87,22 @@ export async function POST(req: NextRequest) {
               );
             }
 
+            const fallbackMsg = {
+              id: crypto.randomUUID(),
+              role: "assistant",
+              content: turn.reply,
+              tool_calls: turn.toolCallsExecuted,
+              model_id: turn.usage.modelId,
+              token_usage: turn.usage,
+              created_at: new Date().toISOString(),
+            };
+
             controller.enqueue(
               encoder.encode(
                 `data: ${JSON.stringify({
                   type: "done",
                   conversationId,
-                  message: savedMsg,
+                  message: savedMsg || fallbackMsg,
                   toolCallsExecuted: turn.toolCallsExecuted,
                   usage: turn.usage,
                 })}\n\n`

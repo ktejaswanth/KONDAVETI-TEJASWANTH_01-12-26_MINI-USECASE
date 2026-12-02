@@ -144,6 +144,75 @@ export function parseAndValidateGeminiJson<T>(
   return result.data;
 }
 
+function isRetryableModelError(err: unknown): boolean {
+  if (err instanceof GeminiServiceError) {
+    return err.code === "TIMEOUT" || err.status === 429 || err.status >= 500;
+  }
+  const status =
+    typeof err === "object" && err !== null && "status" in err
+      ? Number((err as { status?: number }).status)
+      : 0;
+  if ([404, 429, 500, 502, 503, 504].includes(status)) return true;
+  const msg = err instanceof Error ? err.message : String(err || "");
+  return /(503|429|404|UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|high demand|quota|timed out|timeout)/i.test(
+    msg
+  );
+}
+
+export async function generateContentWithModelFallback(params: {
+  client: GoogleGenAI;
+  preferredModels: string[];
+  contents: Parameters<GoogleGenAI["models"]["generateContent"]>[0]["contents"];
+  config: Parameters<GoogleGenAI["models"]["generateContent"]>[0]["config"];
+  timeoutMs: number;
+}): Promise<{
+  response: Awaited<ReturnType<GoogleGenAI["models"]["generateContent"]>>;
+  modelId: string;
+}> {
+  const candidates = Array.from(
+    new Set(
+      [
+        ...params.preferredModels,
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+      ].filter(Boolean)
+    )
+  );
+
+  let lastError: unknown = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const modelId = candidates[i];
+    // Cap per-attempt wait on earlier models so fallbacks stay responsive
+    const perAttemptTimeout =
+      i < candidates.length - 1
+        ? Math.min(params.timeoutMs, 12000)
+        : params.timeoutMs;
+    try {
+      const response = await withGeminiTimeout(
+        params.client.models.generateContent({
+          model: modelId,
+          contents: params.contents,
+          config: params.config,
+        }),
+        perAttemptTimeout
+      );
+      return { response, modelId };
+    } catch (err) {
+      lastError = err;
+      if (!isRetryableModelError(err)) {
+        throw err;
+      }
+    }
+  }
+
+  if (lastError instanceof GeminiServiceError) throw lastError;
+  throw new GeminiServiceError(
+    `Gemini API call failed: ${lastError instanceof Error ? lastError.message : "unknown error"}`,
+    "API_ERROR",
+    502
+  );
+}
+
 export async function generateStructuredGeminiResponse<T>(params: {
   restaurantId: string;
   userId: string;
@@ -157,62 +226,40 @@ export async function generateStructuredGeminiResponse<T>(params: {
   const { client, defaultModel, reasoningModel, timeoutMs, maxOutputTokens } =
     getGeminiClient();
   const primaryModel = params.useReasoningModel ? reasoningModel : defaultModel;
-  const candidateModels = Array.from(
-    new Set([primaryModel, defaultModel, "gemini-3.5-flash-lite"].filter(Boolean))
-  );
   const startedAt = Date.now();
-  let lastError: unknown = null;
 
-  for (const modelId of candidateModels) {
-    try {
-      const response = await withGeminiTimeout(
-        client.models.generateContent({
-          model: modelId,
-          contents: params.prompt,
-          config: {
-            systemInstruction: params.systemInstruction,
-            responseMimeType: "application/json",
-            temperature: 0.2,
-            maxOutputTokens,
-          },
-        }),
-        timeoutMs
-      );
+  try {
+    const { response, modelId } = await generateContentWithModelFallback({
+      client,
+      preferredModels: [primaryModel, defaultModel],
+      contents: params.prompt,
+      config: {
+        systemInstruction: params.systemInstruction,
+        responseMimeType: "application/json",
+        temperature: 0.2,
+        maxOutputTokens,
+      },
+      timeoutMs,
+    });
 
-      const text = response.text || "";
-      const data = parseAndValidateGeminiJson(text, params.schema);
+    const text = response.text || "";
+    const data = parseAndValidateGeminiJson(text, params.schema);
 
-      const usage: GeminiUsageMetadata = {
-        modelId,
-        promptTokens: response.usageMetadata?.promptTokenCount,
-        candidatesTokens: response.usageMetadata?.candidatesTokenCount,
-        totalTokens: response.usageMetadata?.totalTokenCount,
-        latencyMs: Date.now() - startedAt,
-      };
+    const usage: GeminiUsageMetadata = {
+      modelId,
+      promptTokens: response.usageMetadata?.promptTokenCount,
+      candidatesTokens: response.usageMetadata?.candidatesTokenCount,
+      totalTokens: response.usageMetadata?.totalTokenCount,
+      latencyMs: Date.now() - startedAt,
+    };
 
-      return { data, usage };
-    } catch (err) {
-      if (err instanceof GeminiServiceError && err.code === "VALIDATION_ERROR") {
-        throw err;
-      }
-      lastError = err;
-      const errStatus =
-        typeof err === "object" && err !== null && "status" in err
-          ? Number((err as { status?: number }).status)
-          : 0;
-      const isTransientModelIssue =
-        errStatus === 503 ||
-        errStatus === 429 ||
-        errStatus === 404 ||
-        (err instanceof GeminiServiceError && err.code === "TIMEOUT");
-      if (!isTransientModelIssue) break;
-    }
+    return { data, usage };
+  } catch (err) {
+    if (err instanceof GeminiServiceError) throw err;
+    throw new GeminiServiceError(
+      `Gemini API call failed: ${err instanceof Error ? err.message : "unknown error"}`,
+      "API_ERROR",
+      502
+    );
   }
-
-  if (lastError instanceof GeminiServiceError) throw lastError;
-  throw new GeminiServiceError(
-    `Gemini API call failed: ${lastError instanceof Error ? lastError.message : "unknown error"}`,
-    "API_ERROR",
-    502
-  );
 }

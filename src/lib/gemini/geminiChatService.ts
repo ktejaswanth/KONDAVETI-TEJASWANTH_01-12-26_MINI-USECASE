@@ -2,8 +2,8 @@ import type { Content, Part } from "@google/genai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   enforceGeminiRateLimit,
+  generateContentWithModelFallback,
   getGeminiClient,
-  withGeminiTimeout,
   type GeminiUsageMetadata,
 } from "@/lib/gemini/client";
 import { TRAYTRACK_SYSTEM_PROMPT } from "@/lib/gemini/prompts";
@@ -54,22 +54,23 @@ Always call the approved analytics tools to retrieve real data before answering 
   const toolCallsExecuted: ChatTurnResult["toolCallsExecuted"] = [];
   let totalPromptTokens = 0;
   let totalCandidateTokens = 0;
+  let usedModelId = defaultModel;
 
   // Up to 4 tool-calling rounds before final grounded synthesis
   for (let round = 0; round < 4; round++) {
-    const response = await withGeminiTimeout(
-      client.models.generateContent({
-        model: defaultModel,
-        contents,
-        config: {
-          systemInstruction,
-          tools: [{ functionDeclarations: ASSISTANT_TOOL_DECLARATIONS }],
-          temperature: 0.2,
-          maxOutputTokens,
-        },
-      }),
-      timeoutMs
-    );
+    const { response, modelId } = await generateContentWithModelFallback({
+      client,
+      preferredModels: [usedModelId, defaultModel],
+      contents,
+      config: {
+        systemInstruction,
+        tools: [{ functionDeclarations: ASSISTANT_TOOL_DECLARATIONS }],
+        temperature: 0.2,
+        maxOutputTokens,
+      },
+      timeoutMs,
+    });
+    usedModelId = modelId;
 
     totalPromptTokens += response.usageMetadata?.promptTokenCount || 0;
     totalCandidateTokens += response.usageMetadata?.candidatesTokenCount || 0;
@@ -86,7 +87,7 @@ Always call the approved analytics tools to retrieve real data before answering 
         reply: replyText,
         toolCallsExecuted,
         usage: {
-          modelId: defaultModel,
+          modelId: usedModelId,
           promptTokens: totalPromptTokens,
           candidatesTokens: totalCandidateTokens,
           totalTokens: totalPromptTokens + totalCandidateTokens,
@@ -95,13 +96,18 @@ Always call the approved analytics tools to retrieve real data before answering 
       };
     }
 
-    // Append model function call turn
-    const modelParts: Part[] = functionCalls.map((fc) => ({
-      functionCall: {
-        name: fc.name || "",
-        args: (fc.args || {}) as Record<string, unknown>,
-      },
-    }));
+    // Preserve exact model content parts (including Gemini 3.x thoughtSignature & call id)
+    const rawModelParts = response.candidates?.[0]?.content?.parts;
+    const modelParts: Part[] =
+      rawModelParts && rawModelParts.length > 0
+        ? rawModelParts
+        : functionCalls.map((fc) => ({
+            functionCall: {
+              ...(fc.id ? { id: fc.id } : {}),
+              name: fc.name || "",
+              args: (fc.args || {}) as Record<string, unknown>,
+            },
+          }));
     contents.push({ role: "model", parts: modelParts });
 
     // Execute approved tools via RLS-scoped Supabase client
@@ -120,6 +126,7 @@ Always call the approved analytics tools to retrieve real data before answering 
       });
       functionResponseParts.push({
         functionResponse: {
+          ...(fc.id ? { id: fc.id } : {}),
           name: toolName,
           response: result,
         },
