@@ -48,6 +48,9 @@ export const TOUR_UI: Record<
     greeting: string;
     autoPlay: string;
     language: string;
+    openPage: string;
+    stay: string;
+    openingIn: string;
   }
 > = {
   en: {
@@ -64,6 +67,9 @@ export const TOUR_UI: Record<
     greeting: "Hello Chef! How can I help you today?",
     autoPlay: "Auto tour",
     language: "Language",
+    openPage: "Open page",
+    stay: "Stay here",
+    openingIn: "Opening…",
   },
   te: {
     step: (n, t) => `దశ ${n} / ${t}`,
@@ -78,6 +84,9 @@ export const TOUR_UI: Record<
     replay: "మళ్ళీ వినండి",
     greeting: "నమస్తే చెఫ్! ఈరోజు నేను మీకు ఎలా సహాయం చేయగలను?",
     autoPlay: "ఆటో టూర్",
+    openPage: "పేజీ తెరువు",
+    stay: "ఇక్కడే ఉండు",
+    openingIn: "తెరుస్తున్నాను…",
     language: "భాష",
   },
   hi: {
@@ -93,6 +102,9 @@ export const TOUR_UI: Record<
     replay: "फिर से सुनें",
     greeting: "नमस्ते शेफ़! आज मैं आपकी कैसे मदद कर सकता हूँ?",
     autoPlay: "ऑटो टूर",
+    openPage: "पेज खोलें",
+    stay: "यहीं रहें",
+    openingIn: "खोल रहा हूँ…",
     language: "भाषा",
   },
 };

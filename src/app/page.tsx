@@ -20,7 +20,8 @@ import { Kitchen2DFallback } from "@/components/kitchen/Kitchen2DFallback";
 import type { KitchenLiveData } from "@/components/kitchen/KitchenScene";
 import { AIBriefingCard } from "@/components/ai/AIBriefingCard";
 import { RealisticKitchen } from "@/components/kitchen/RealisticKitchen";
-import { ROBOT_TOUR_STEPS, stepText } from "@/lib/tour-steps";
+import { ROBOT_TOUR_STEPS, stepText, tourClipId, type KitchenSpot } from "@/lib/tour-steps";
+import { getNarrator, minReadMs } from "@/lib/voice/narrator";
 import { consumeTourOnLogin, TOUR_UI } from "@/lib/i18n/languages";
 import { useTourLive } from "@/lib/tour-live";
 import { formatCurrency, formatNumber } from "@/lib/utils";
@@ -117,6 +118,11 @@ function KitchenHomeInner() {
   // "real" = photo-realistic kitchen with the animated robot guide (default); "3d" = interactive 3D scene
   const [viewMode, setViewMode] = React.useState<"real" | "3d">("real");
   const tourLive = useTourLive();
+  // Station the user clicked: the robot walks there, explains it by voice, then opens the page
+  const [explore, setExplore] = React.useState<{ spot: KitchenSpot; route: string; stepId: string } | null>(null);
+  const [exploreSpeaking, setExploreSpeaking] = React.useState(false);
+  const [exploreOpening, setExploreOpening] = React.useState(false);
+  const exploreTimer = React.useRef<number | undefined>(undefined);
   const language = ctx?.language ?? "en";
   const [metrics, setMetrics] = React.useState<HomeMetricsState>(EMPTY_METRICS);
   const [liveData, setLiveData] = React.useState<KitchenLiveData | null>(null);
@@ -307,14 +313,21 @@ function KitchenHomeInner() {
     ? ROBOT_TOUR_STEPS[tourStepIndex] || ROBOT_TOUR_STEPS[0]
     : null;
 
-  const robotSpot = tourLive.spotOverride ?? (activeTourStep ? activeTourStep.spot : "station");
+  const exploreStep = explore ? ROBOT_TOUR_STEPS.find((s) => s.id === explore.stepId) ?? null : null;
+  const robotSpot =
+    tourLive.spotOverride ?? (activeTourStep ? activeTourStep.spot : explore ? explore.spot : "station");
   const greeting = TOUR_UI[language].greeting;
   const bubbleText = activeTourStep
     ? stepText(activeTourStep, language, {
         fullName: ctx?.userProfile?.full_name,
         restaurantName: activeRestaurant?.name,
       }).title
-    : greeting;
+    : exploreStep
+      ? stepText(exploreStep, language, {
+          fullName: ctx?.userProfile?.full_name,
+          restaurantName: activeRestaurant?.name,
+        }).title
+      : greeting;
 
   const handleNavigateRoute = React.useCallback(
     (route: string) => {
@@ -322,6 +335,66 @@ function KitchenHomeInner() {
     },
     [router]
   );
+
+  const stopExplore = React.useCallback(() => {
+    window.clearTimeout(exploreTimer.current);
+    getNarrator().stop();
+    setExploreSpeaking(false);
+    setExploreOpening(false);
+    setExplore(null);
+  }, []);
+
+  const handleSpotClick = React.useCallback(
+    (spot: KitchenSpot, route: string) => {
+      const step = ROBOT_TOUR_STEPS.find((s) => s.route === route);
+      if (!step) {
+        router.push(route);
+        return;
+      }
+      window.clearTimeout(exploreTimer.current);
+      setExploreOpening(false);
+      setExplore({ spot, route, stepId: step.id });
+      const { speech } = stepText(step, language, {
+        fullName: ctx?.userProfile?.full_name,
+        restaurantName: activeRestaurant?.name,
+      });
+      const startedAt = Date.now();
+      const openPage = () => {
+        // Never jump away before the user had time to read the explanation
+        const wait = Math.max(1200, minReadMs(speech) - (Date.now() - startedAt));
+        exploreTimer.current = window.setTimeout(() => {
+          setExploreOpening(true);
+          exploreTimer.current = window.setTimeout(() => router.push(route), 900);
+        }, wait);
+      };
+      // Start talking right away (inside the click, so the browser allows audio) while the robot walks over
+      void getNarrator()
+        .speak(speech, {
+          clipId: tourClipId(step.id, language),
+          language,
+          onStart: () => setExploreSpeaking(true),
+          onEnd: () => {
+            setExploreSpeaking(false);
+            openPage();
+          },
+        })
+        .then((src) => {
+          // Audio blocked or unavailable: give the user time to read, then open
+          if (src === null) openPage();
+        });
+    },
+    [router, language, ctx?.userProfile?.full_name, activeRestaurant?.name]
+  );
+
+  // Stop talking if the user leaves the page or a tour starts
+  React.useEffect(() => () => {
+    window.clearTimeout(exploreTimer.current);
+    getNarrator().stop();
+  }, []);
+  React.useEffect(() => {
+    if (!tourActive) return;
+    window.clearTimeout(exploreTimer.current);
+  }, [tourActive]);
 
   const handleOpenAssistant = React.useCallback(() => {
     openAiPanel?.("chat");
@@ -341,10 +414,36 @@ function KitchenHomeInner() {
             <RealisticKitchen
               spot={robotSpot}
               bubbleText={bubbleText}
-              speaking={tourLive.speaking}
+              speaking={tourLive.speaking || (!tourActive && exploreSpeaking)}
               tourActive={tourActive}
-              highlightSpot={activeTourStep?.kind === "feature" ? activeTourStep.spot : null}
-              onNavigateRoute={handleNavigateRoute}
+              highlightSpot={
+                activeTourStep ? (activeTourStep.kind === "feature" ? activeTourStep.spot : null) : explore?.spot ?? null
+              }
+              bubbleActions={
+                !tourActive && explore ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const route = explore.route;
+                        stopExplore();
+                        router.push(route);
+                      }}
+                      className="rounded-full bg-[#2ecc71] px-2.5 py-1 text-[11px] font-semibold text-[#051a0d] hover:bg-[#3ee082] cursor-pointer"
+                    >
+                      {exploreOpening ? TOUR_UI[language].openingIn : `${TOUR_UI[language].openPage} →`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopExplore}
+                      className="rounded-full border border-white/20 px-2.5 py-1 text-[11px] text-slate-200 hover:text-white cursor-pointer"
+                    >
+                      {TOUR_UI[language].stay}
+                    </button>
+                  </>
+                ) : null
+              }
+              onSpotClick={handleSpotClick}
               onOpenAssistant={handleOpenAssistant}
             />
           ) : use2DMode ? (
@@ -386,7 +485,10 @@ function KitchenHomeInner() {
                 {isAuthenticated && !tourActive && (
                   <button
                     type="button"
-                    onClick={() => startTour?.(0)}
+                    onClick={() => {
+                      stopExplore();
+                      startTour?.(0);
+                    }}
                     title="Tray walks you through every TrayTrack feature by voice"
                     className="inline-flex h-9 items-center gap-1 rounded-full bg-[#2ecc71] px-3 text-[11px] font-semibold text-[#051a0d] hover:bg-[#3ee082] cursor-pointer"
                   >
@@ -428,7 +530,7 @@ function KitchenHomeInner() {
         </div>
 
         {/* AI Daily Briefing — Gemini summary of today's real kitchen data, with voice */}
-        {isAuthenticated && activeRestaurant && !tourActive && (
+        {isAuthenticated && activeRestaurant && !tourActive && !explore && (
           <div className="pointer-events-none absolute top-20 right-4 z-20 hidden w-[340px] md:block">
             <div className="pointer-events-auto">
               <AIBriefingCard variant="compact" />

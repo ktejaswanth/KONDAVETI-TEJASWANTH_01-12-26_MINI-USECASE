@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   getNarrator,
+  minReadMs,
   prefetchNarration,
   VOICE_SOURCE_LABEL,
   type VoiceSource,
@@ -150,6 +151,7 @@ export function RobotTour() {
       narrator.stop();
       scheduleNext(silentDurationMs(speech));
     } else {
+      const startedAt = Date.now();
       (async () => {
         setNeedsTap(false);
         setPreparing(true);
@@ -167,7 +169,8 @@ export function RobotTour() {
             if (cancelled) return;
             setSpeaking(false);
             setTourLive({ speaking: false });
-            scheduleNext(ADVANCE_DELAY_MS);
+            // If the voice ended suspiciously fast (e.g. no voice for this language), allow reading time
+            scheduleNext(Math.max(ADVANCE_DELAY_MS, minReadMs(speech) - (Date.now() - startedAt)));
           },
         });
         if (cancelled) return;

@@ -63,7 +63,8 @@ export function RealisticKitchen({
   speaking,
   tourActive,
   highlightSpot,
-  onNavigateRoute,
+  bubbleActions,
+  onSpotClick,
   onOpenAssistant,
 }: {
   /** Where the robot should be (station when idle) */
@@ -72,7 +73,10 @@ export function RealisticKitchen({
   speaking: boolean;
   tourActive: boolean;
   highlightSpot?: KitchenSpot | null;
-  onNavigateRoute: (route: string) => void;
+  /** Extra buttons shown inside the speech bubble (e.g. "Open page") */
+  bubbleActions?: React.ReactNode;
+  /** A station was clicked: the robot walks there and explains it */
+  onSpotClick: (spot: KitchenSpot, route: string) => void;
   onOpenAssistant: () => void;
 }) {
   const outerRef = React.useRef<HTMLDivElement>(null);
@@ -134,7 +138,7 @@ export function RealisticKitchen({
             <button
               key={h.id}
               type="button"
-              onClick={() => h.route && onNavigateRoute(h.route)}
+              onClick={() => h.route && onSpotClick(h.id, h.route)}
               className="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
               style={{ left: `${h.x}%`, top: `${h.y}%` }}
               aria-label={`${h.label} — ${h.sub}`}
@@ -151,7 +155,7 @@ export function RealisticKitchen({
           ))}
 
         {/* Tour highlight ring on the station being explained */}
-        {tourActive && highlightSpot && highlightSpot !== "station" && (
+        {highlightSpot && highlightSpot !== "station" && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
@@ -161,12 +165,9 @@ export function RealisticKitchen({
           </div>
         )}
 
-        {/* The AI robot */}
-        <button
-          type="button"
-          onClick={onOpenAssistant}
-          aria-label="Open AI Assistant"
-          className="absolute z-10 cursor-pointer focus:outline-none"
+        {/* The AI robot (walks between stations) */}
+        <div
+          className="absolute z-10"
           style={{
             left: `${pos.x}%`,
             top: `${pos.y}%`,
@@ -177,28 +178,39 @@ export function RealisticKitchen({
               "left 1.6s cubic-bezier(0.45,0,0.2,1), top 1.6s cubic-bezier(0.45,0,0.2,1), width 1.6s ease, height 1.6s ease",
           }}
         >
-          {/* hover shadow on the floor */}
-          <span className="tt-shadow absolute -bottom-[4%] left-1/2 h-[7%] w-[70%] -translate-x-1/2 rounded-[50%] bg-black/60 blur-md" />
-          {/* talking glow */}
-          {speaking && (
-            <span className="absolute inset-[10%] animate-pulse rounded-full bg-[#2ecc71]/30 blur-2xl" aria-hidden="true" />
-          )}
-          <span
-            className={cn("tt-robot absolute inset-0 block", moving && "tt-robot-moving", speaking && "tt-robot-talking")}
-            style={{ transform: facingLeft ? "scaleX(-1)" : undefined }}
+          <button
+            type="button"
+            onClick={onOpenAssistant}
+            aria-label="Open AI Assistant"
+            className="absolute inset-0 cursor-pointer focus:outline-none"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/tray-robot.webp" alt="" className="h-full w-full select-none object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.6)]" draggable={false} />
-          </span>
+            {/* hover shadow on the floor */}
+            <span className="tt-shadow absolute -bottom-[4%] left-1/2 h-[7%] w-[70%] -translate-x-1/2 rounded-[50%] bg-black/60 blur-md" />
+            {/* talking glow */}
+            {speaking && (
+              <span className="absolute inset-[10%] animate-pulse rounded-full bg-[#2ecc71]/30 blur-2xl" aria-hidden="true" />
+            )}
+            <span
+              className={cn("tt-robot absolute inset-0 block", moving && "tt-robot-moving", speaking && "tt-robot-talking")}
+              style={{ transform: facingLeft ? "scaleX(-1)" : undefined }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/tray-robot.webp" alt="" className="h-full w-full select-none object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.6)]" draggable={false} />
+            </span>
+          </button>
 
           {/* Speech bubble */}
           {bubbleText && (
-            <span className="absolute bottom-[102%] left-1/2 w-max max-w-[260px] -translate-x-1/2 rounded-2xl border border-[#2ecc71]/60 bg-[#06120c]/90 px-3.5 py-2 text-left text-[13px] font-medium leading-snug text-white shadow-[0_0_24px_rgba(46,204,113,0.35)] backdrop-blur-md">
+            <div
+              aria-live="polite"
+              className="absolute bottom-[102%] left-1/2 w-max max-w-[280px] -translate-x-1/2 rounded-2xl border border-[#2ecc71]/60 bg-[#06120c]/92 px-3.5 py-2 text-left text-[13px] font-medium leading-snug text-white shadow-[0_0_24px_rgba(46,204,113,0.35)] backdrop-blur-md"
+            >
               {bubbleText}
+              {bubbleActions && <div className="mt-2 flex flex-wrap items-center gap-1.5">{bubbleActions}</div>}
               <span className="absolute -bottom-[7px] left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-b border-r border-[#2ecc71]/60 bg-[#06120c]" />
-            </span>
+            </div>
           )}
-        </button>
+        </div>
       </div>
     </div>
   );
