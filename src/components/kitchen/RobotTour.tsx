@@ -13,7 +13,13 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { ROBOT_TOUR_STEPS } from "@/lib/tour-steps";
+import { personalizeSpeech, ROBOT_TOUR_STEPS, tourClipId } from "@/lib/tour-steps";
+import {
+  getNarrator,
+  prefetchNarration,
+  VOICE_SOURCE_LABEL,
+  type VoiceSource,
+} from "@/lib/voice/narrator";
 import { cn } from "@/lib/utils";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 
@@ -21,37 +27,85 @@ export function RobotTour() {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const {
-    tourActive,
+    tourActive: tourStateActive,
+    isAuthenticated,
     tourStepIndex,
     setTourStepIndex,
     completeTour,
     openAiPanel,
     closeAiPanel,
+    userProfile,
+    activeRestaurant,
   } = useRestaurant();
+
+  // The guided tour belongs to the signed-in experience; never show or speak it on auth pages.
+  const isAuthRoute = /^\/(login|register|forgot-password|reset-password)/.test(pathname);
+  const tourActive = tourStateActive && isAuthenticated && !isAuthRoute;
 
   const [paused, setPaused] = React.useState(false);
   const [muted, setMuted] = React.useState(false);
+  const [speaking, setSpeaking] = React.useState(false);
+  const [voiceSource, setVoiceSource] = React.useState<VoiceSource | null>(null);
+  const [needsTap, setNeedsTap] = React.useState(false);
+  const [preparing, setPreparing] = React.useState(false);
+  const [replayNonce, setReplayNonce] = React.useState(0);
 
   const step = ROBOT_TOUR_STEPS[tourStepIndex] || ROBOT_TOUR_STEPS[0];
   const isLast = tourStepIndex >= ROBOT_TOUR_STEPS.length - 1;
   const isOnStepRoute = Boolean(step.route && pathname === step.route);
 
-  // Optional Web Speech API narration
+  const personalize = React.useCallback(
+    (text: string) =>
+      personalizeSpeech(text, {
+        fullName: userProfile?.full_name,
+        restaurantName: activeRestaurant?.name,
+      }),
+    [userProfile?.full_name, activeRestaurant?.name]
+  );
+  const spokenText = personalize(step.speech);
+
+  // Human-like narration: user's own recording -> Gemini AI voice -> best browser voice
   React.useEffect(() => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
+    const narrator = getNarrator();
+    if (!tourActive || paused || muted) {
+      narrator.stop();
+      return;
+    }
 
-    if (!tourActive || paused || muted) return;
+    let cancelled = false;
+    (async () => {
+      setNeedsTap(false);
+      setPreparing(true);
+      const source = await narrator.speak(spokenText, {
+        clipId: tourClipId(step.id),
+        onStart: (src) => {
+          if (cancelled) return;
+          setVoiceSource(src);
+          setPreparing(false);
+          setSpeaking(true);
+        },
+        onEnd: () => {
+          if (!cancelled) setSpeaking(false);
+        },
+      });
+      if (!cancelled) setPreparing(false);
+      if (!cancelled && source === null) {
+        setSpeaking(false);
+        setNeedsTap(true);
+      }
+    })();
 
-    const utterance = new SpeechSynthesisUtterance(step.speech);
-    utterance.rate = 1.02;
-    utterance.pitch = 1.04;
-    window.speechSynthesis.speak(utterance);
+    // Warm up the next line so it starts without a pause
+    const next = ROBOT_TOUR_STEPS[tourStepIndex + 1];
+    if (next) prefetchNarration(personalize(next.speech), tourClipId(next.id));
 
     return () => {
-      window.speechSynthesis.cancel();
+      cancelled = true;
+      setSpeaking(false);
+      setPreparing(false);
+      narrator.stop();
     };
-  }, [tourActive, paused, muted, step.id, step.speech]);
+  }, [tourActive, paused, muted, step.id, spokenText, tourStepIndex, personalize, replayNonce]);
 
   // On final step (step 8), briefly open AI Assistant panel on desktop so user sees all 9 AI tools
   React.useEffect(() => {
@@ -64,9 +118,7 @@ export function RobotTour() {
   if (!tourActive) return null;
 
   async function handleFinishOrSkip() {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    getNarrator().stop();
     closeAiPanel();
     await completeTour();
     if (pathname !== "/") {
@@ -156,7 +208,10 @@ export function RobotTour() {
         className="fixed bottom-4 left-1/2 z-50 w-[min(94vw,640px)] -translate-x-1/2 rounded-2xl border border-[#2ecc71]/45 bg-[#09140f]/92 p-4 text-slate-100 shadow-[0_16px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl"
       >
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2ecc71]/40 bg-[#2ecc71]/15 text-[#2ecc71]">
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2ecc71]/40 bg-[#2ecc71]/15 text-[#2ecc71]">
+            {speaking && (
+              <span className="absolute inset-0 animate-ping rounded-xl border border-[#2ecc71]/60" aria-hidden="true" />
+            )}
             <Bot className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -194,7 +249,45 @@ export function RobotTour() {
               </div>
             </div>
 
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-200">{step.speech}</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-200">{spokenText}</p>
+
+            <div className="mt-1.5 flex min-h-[18px] flex-wrap items-center gap-2 text-[10px] text-slate-400" aria-live="polite">
+              {needsTap && !muted && !paused ? (
+                <button
+                  type="button"
+                  onClick={() => setReplayNonce((n) => n + 1)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#2ecc71]/45 bg-[#2ecc71]/12 px-2 py-0.5 font-semibold text-[#86efac] hover:bg-[#2ecc71]/20 cursor-pointer"
+                >
+                  <Play className="h-3 w-3" /> Tap to hear the guide
+                </button>
+              ) : preparing && !muted && !paused ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 animate-spin rounded-full border border-[#2ecc71]/30 border-t-[#2ecc71]" />
+                  Preparing voice…
+                </span>
+              ) : speaking && voiceSource ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="flex items-end gap-[2px]" aria-hidden="true">
+                    {[0, 1, 2, 3].map((i) => (
+                      <span
+                        key={i}
+                        className="w-[3px] animate-pulse rounded-sm bg-[#2ecc71]"
+                        style={{ height: `${6 + ((i * 5) % 9)}px`, animationDelay: `${i * 120}ms` }}
+                      />
+                    ))}
+                  </span>
+                  Speaking · {VOICE_SOURCE_LABEL[voiceSource]}
+                </span>
+              ) : voiceSource ? (
+                <button
+                  type="button"
+                  onClick={() => setReplayNonce((n) => n + 1)}
+                  className="underline decoration-dotted hover:text-slate-200 cursor-pointer"
+                >
+                  Replay · {VOICE_SOURCE_LABEL[voiceSource]}
+                </button>
+              ) : null}
+            </div>
 
             {/* Progress dots + navigation */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

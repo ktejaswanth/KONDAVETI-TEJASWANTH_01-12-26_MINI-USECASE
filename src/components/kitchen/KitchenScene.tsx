@@ -2,12 +2,22 @@
 
 import * as React from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { TourStepConfig } from "@/lib/tour-steps";
 import { InteractiveObject } from "./InteractiveObject";
 import { RobotStation } from "./RobotStation";
+
+/** Real numbers from the signed-in restaurant, painted onto the 3D kitchen. */
+export interface KitchenLiveData {
+  wasteTrend: number[];
+  wasteKgLabel: string;
+  wasteCostLabel: string;
+  mealsLabel: string;
+  inventoryHealthPct: number | null;
+  pendingDecisions: number;
+}
 
 export interface KitchenStationClick {
   objectId: string;
@@ -120,6 +130,36 @@ function KitchenArchitecture() {
     return tex;
   }, []);
 
+  const tileTexture = React.useMemo(() => {
+    if (typeof document === "undefined") return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#3a4440"; // grout
+    ctx.fillRect(0, 0, 512, 512);
+    const tw = 128;
+    const th = 64;
+    for (let row = 0; row < 512 / th; row++) {
+      const offset = row % 2 === 0 ? 0 : tw / 2;
+      for (let x = -tw; x < 512 + tw; x += tw) {
+        const v = 52 + ((row * 13 + x) % 7);
+        const grad = ctx.createLinearGradient(0, row * th, 0, row * th + th);
+        grad.addColorStop(0, `rgb(${v + 10}, ${v + 16}, ${v + 13})`);
+        grad.addColorStop(1, `rgb(${v}, ${v + 6}, ${v + 3})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(x + offset + 3, row * th + 3, tw - 6, th - 6);
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(7, 3);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
+
   return (
     <group>
       {/* Polished tiled floor */}
@@ -133,10 +173,10 @@ function KitchenArchitecture() {
         />
       </mesh>
 
-      {/* Back wall */}
+      {/* Back wall with glazed subway-tile backsplash */}
       <mesh position={[0, 2.5, -4.0]} receiveShadow>
         <boxGeometry args={[18, 5.2, 0.25]} />
-        <meshStandardMaterial color="#121815" roughness={0.75} metalness={0.15} />
+        <meshStandardMaterial map={tileTexture} color="#c9d3ce" roughness={0.38} metalness={0.05} />
       </mesh>
 
       {/* Left wall */}
@@ -472,7 +512,13 @@ function WasteBinsModel() {
   );
 }
 
-function AnalyticsWallScreenModel() {
+function AnalyticsWallScreenModel({ live }: { live?: KitchenLiveData | null }) {
+  const series = live && live.wasteTrend.length > 0 ? live.wasteTrend.slice(-7) : [];
+  const max = Math.max(0.001, ...series);
+  const bars = series.length > 0 ? series : [0.3, 0.5, 0.4, 0.6, 0.35, 0.55, 0.45];
+  const barMax = series.length > 0 ? max : 0.6;
+  const step = 1.3 / bars.length;
+
   return (
     <group>
       {/* Monitor bezel */}
@@ -483,23 +529,47 @@ function AnalyticsWallScreenModel() {
       {/* Glowing dark screen */}
       <mesh position={[0, 0, 0.045]}>
         <planeGeometry args={[1.94, 0.92]} />
-        <meshBasicMaterial color="#071912" />
+        <meshBasicMaterial color="#071912" toneMapped={false} />
       </mesh>
-      {/* Live-style telemetry chart bars */}
-      {[-0.65, -0.45, -0.25, -0.05, 0.15, 0.35, 0.55].map((bx, i) => {
-        const h = 0.2 + ((i * 37) % 5) * 0.09;
+      {/* Real waste-per-day bars (last 7 days) */}
+      {bars.map((v, i) => {
+        const h = 0.06 + (v / barMax) * 0.42;
+        const isMax = series.length > 0 && v === max;
         return (
-          <mesh key={bx} position={[bx, -0.3 + h / 2, 0.05]}>
-            <planeGeometry args={[0.1, h]} />
-            <meshBasicMaterial color={i % 3 === 0 ? "#f59e0b" : "#2ecc71"} />
+          <mesh key={i} position={[-0.88 + step * (i + 0.5), -0.36 + h / 2, 0.05]}>
+            <planeGeometry args={[step * 0.62, h]} />
+            <meshBasicMaterial color={isMax ? "#f59e0b" : "#2ecc71"} toneMapped={false} opacity={series.length ? 1 : 0.35} transparent />
           </mesh>
         );
       })}
-      {/* Header status bar on screen */}
-      <mesh position={[0, 0.32, 0.05]}>
-        <planeGeometry args={[1.7, 0.08]} />
-        <meshBasicMaterial color="#16a34a" />
-      </mesh>
+      {/* Live KPI read-out rendered as crisp DOM on the screen surface */}
+      <Html transform position={[0.62, 0.02, 0.052]} distanceFactor={1.15} pointerEvents="none" zIndexRange={[5, 0]}>
+        <div className="w-[150px] select-none font-sans text-[9px] leading-tight text-emerald-100">
+          <div className="mb-1 flex items-center gap-1 text-[8px] font-bold uppercase tracking-wider text-emerald-400">
+            <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Live · 30 days
+          </div>
+          {live ? (
+            <>
+              <div className="flex justify-between"><span className="text-slate-400">Waste</span><b>{live.wasteKgLabel}</b></div>
+              <div className="flex justify-between"><span className="text-slate-400">Loss</span><b className="text-red-300">{live.wasteCostLabel}</b></div>
+              <div className="flex justify-between"><span className="text-slate-400">Meals</span><b>{live.mealsLabel}</b></div>
+              {live.inventoryHealthPct !== null && (
+                <div className="flex justify-between"><span className="text-slate-400">Stock health</span><b>{live.inventoryHealthPct}%</b></div>
+              )}
+              {live.pendingDecisions > 0 && (
+                <div className="mt-1 rounded bg-amber-400/20 px-1 text-amber-200">{live.pendingDecisions} AI decisions waiting</div>
+              )}
+            </>
+          ) : (
+            <div className="text-slate-400">Loading kitchen data…</div>
+          )}
+        </div>
+      </Html>
+      <Html transform position={[-0.5, 0.36, 0.052]} distanceFactor={1.15} pointerEvents="none" zIndexRange={[5, 0]}>
+        <div className="select-none font-sans text-[8px] font-semibold uppercase tracking-wider text-emerald-300">
+          Waste per day (kg)
+        </div>
+      </Html>
     </group>
   );
 }
@@ -512,7 +582,9 @@ export function KitchenScene({
   onNavigateRoute,
   onOpenAssistant,
   onWebGLError,
+  liveData,
 }: {
+  liveData?: KitchenLiveData | null;
   activeHighlightId?: string | null;
   tourActive: boolean;
   activeTourStep: TourStepConfig | null;
@@ -561,7 +633,8 @@ export function KitchenScene({
         gl={{ antialias: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.15;
+          gl.toneMappingExposure = 1.05;
+          gl.outputColorSpace = THREE.SRGBColorSpace;
           setSceneReady(true);
         }}
         onError={() => onWebGLError?.()}
@@ -575,9 +648,26 @@ export function KitchenScene({
           position={[4, 7, 5]}
           intensity={tourActive ? 0.7 : 1.15}
           castShadow
-          shadow-mapSize={[1024, 1024]}
+          shadow-mapSize={[2048, 2048]}
+          shadow-bias={-0.0004}
+          shadow-normalBias={0.02}
+          shadow-camera-left={-9}
+          shadow-camera-right={9}
+          shadow-camera-top={7}
+          shadow-camera-bottom={-7}
           color="#fffbeb"
         />
+
+        {/* Procedural studio environment: realistic stainless-steel reflections, no network HDRI needed */}
+        <Environment resolution={256} frames={1} environmentIntensity={tourActive ? 0.35 : 0.55}>
+          <Lightformer form="rect" intensity={3} color="#fff7e6" position={[0, 5, -1]} rotation-x={Math.PI / 2} scale={[12, 3, 1]} />
+          <Lightformer form="rect" intensity={1.2} color="#e0f2fe" position={[-6, 2, 0]} rotation-y={Math.PI / 2} scale={[8, 3, 1]} />
+          <Lightformer form="rect" intensity={1.2} color="#fde68a" position={[6, 2, 0]} rotation-y={-Math.PI / 2} scale={[8, 3, 1]} />
+          <Lightformer form="ring" intensity={2} color="#2ecc71" position={[4, 1.5, 4]} scale={1.5} />
+        </Environment>
+
+        {/* Soft contact shadows ground every object to the floor */}
+        <ContactShadows position={[0, 0.005, 0]} scale={22} resolution={1024} far={3.5} blur={2.2} opacity={0.6} color="#000000" />
 
         <CameraRig
           zoomTarget={zoomTarget}
@@ -684,7 +774,7 @@ export function KitchenScene({
           dimmed={dimmed}
           onSelect={handleSelectObject}
         >
-          <AnalyticsWallScreenModel />
+          <AnalyticsWallScreenModel live={liveData} />
         </InteractiveObject>
 
         {/* Separate AI Robot Station */}
