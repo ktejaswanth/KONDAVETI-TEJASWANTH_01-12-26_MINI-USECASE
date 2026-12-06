@@ -293,6 +293,14 @@ export function getNarrator(): Narrator {
   return singleton;
 }
 
+/**
+ * Minimum time to leave a line on screen. If a voice "finishes" faster than this
+ * (no voice for the language, quota exhausted, audio error) the user can still read it.
+ */
+export function minReadMs(text: string) {
+  return Math.min(16000, Math.max(4000, text.length * 45));
+}
+
 export const VOICE_SOURCE_LABEL: Record<VoiceSource, string> = {
   own: "Your recorded voice",
   clone: "Your cloned AI voice",
