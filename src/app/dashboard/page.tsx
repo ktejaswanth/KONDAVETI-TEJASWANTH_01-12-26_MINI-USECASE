@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   RefreshCw,
 } from "lucide-react";
+import { AIBriefingCard } from "@/components/ai/AIBriefingCard";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
@@ -169,6 +170,8 @@ function OverviewContent() {
           </Link>
         </div>
       </div>
+
+      <AIBriefingCard />
 
       {loading && !data ? (
         <LoadingState />

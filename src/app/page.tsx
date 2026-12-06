@@ -17,8 +17,10 @@ import {
   RestaurantProvider,
 } from "@/components/layout/RestaurantContext";
 import { Kitchen2DFallback } from "@/components/kitchen/Kitchen2DFallback";
+import type { KitchenLiveData } from "@/components/kitchen/KitchenScene";
+import { AIBriefingCard } from "@/components/ai/AIBriefingCard";
 import { ROBOT_TOUR_STEPS } from "@/lib/tour-steps";
-import { formatNumber } from "@/lib/utils";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 const KitchenScene = dynamic(
   () => import("@/components/kitchen/KitchenScene").then((m) => m.KitchenScene),
@@ -110,6 +112,7 @@ function KitchenHomeInner() {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [manual2DMode, setManual2DMode] = React.useState<boolean | null>(null);
   const [metrics, setMetrics] = React.useState<HomeMetricsState>(EMPTY_METRICS);
+  const [liveData, setLiveData] = React.useState<KitchenLiveData | null>(null);
   const autoStartedRef = React.useRef(false);
 
   const reducedMotion = React.useSyncExternalStore(
@@ -244,6 +247,23 @@ function KitchenHomeInner() {
           }
         }
 
+        setLiveData({
+          wasteTrend: ((analytics?.charts?.wasteTrend as Array<{ wasteKg: number }>) || []).map(
+            (d) => Number(d.wasteKg || 0)
+          ),
+          wasteKgLabel: `${formatNumber(Number(analytics?.kpis?.totalWasteKg || 0), 1)} kg`,
+          wasteCostLabel: formatCurrency(
+            Number(analytics?.kpis?.financialLoss || 0),
+            analytics?.currency || activeRestaurant.currency || "USD"
+          ),
+          mealsLabel: formatNumber(mealsServed, 0),
+          inventoryHealthPct:
+            typeof analytics?.kpis?.inventoryHealthPct === "number"
+              ? analytics.kpis.inventoryHealthPct
+              : null,
+          pendingDecisions: (analytics?.pendingRecommendations || []).length,
+        });
+
         setMetrics({
           loaded: true,
           totalMeals: formatNumber(mealsServed, 0),
@@ -320,6 +340,7 @@ function KitchenHomeInner() {
                 onNavigateRoute={handleNavigateRoute}
                 onOpenAssistant={handleOpenAssistant}
                 onWebGLError={() => setManual2DMode(true)}
+                liveData={liveData}
               />
             </SceneErrorBoundary>
           )}
@@ -353,6 +374,15 @@ function KitchenHomeInner() {
             Smarter Meals. <span className="text-[#2ecc71]">Less Waste.</span>
           </p>
         </div>
+
+        {/* AI Daily Briefing — Gemini summary of today's real kitchen data, with voice */}
+        {isAuthenticated && activeRestaurant && !tourActive && (
+          <div className="pointer-events-none absolute top-20 right-4 z-20 hidden w-[340px] md:block">
+            <div className="pointer-events-auto">
+              <AIBriefingCard variant="compact" />
+            </div>
+          </div>
+        )}
 
         {/* Accessible keyboard navigation bar for screen-reader & keyboard users */}
         <nav

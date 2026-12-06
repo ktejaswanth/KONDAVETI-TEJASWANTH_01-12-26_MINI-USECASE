@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
+import { VoiceSettingsCard } from "@/components/settings/VoiceSettingsCard";
 
 interface TeamMember {
   id: string;
@@ -329,6 +330,8 @@ function SettingsContent() {
           </CardContent>
         </Card>
       </div>
+
+      <VoiceSettingsCard />
 
       <Card>
         <CardHeader>

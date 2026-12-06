@@ -49,7 +49,14 @@ export default function LoginPage() {
         password,
       });
       if (authErr) throw authErr;
-      router.push("/dashboard");
+      const requested =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null;
+      // Only allow same-site relative paths (blocks //evil.com open redirects)
+      const safeNext =
+        requested && requested.startsWith("/") && !requested.startsWith("//") ? requested : "/";
+      router.push(safeNext);
       router.refresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Sign in failed";
@@ -72,7 +79,7 @@ export default function LoginPage() {
         type: "signup",
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
         },
       });
       if (resendErr) throw resendErr;

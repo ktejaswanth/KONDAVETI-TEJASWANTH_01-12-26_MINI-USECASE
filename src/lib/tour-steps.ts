@@ -35,7 +35,7 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
     stepNumber: 1,
     title: "Welcome to TrayTrack",
     speech:
-      "Hi, I'm your TrayTrack assistant. Let me show you around our smart restaurant kitchen.",
+      "Hey {name}, welcome to {restaurant}! I'm Tray, your kitchen assistant. Give me two minutes and I'll walk you around — everything you see here is running on your real kitchen data.",
     objectId: "robot_station",
     gesture: "wave",
     robotPosition: [4.2, 0.45, 2.2],
@@ -46,7 +46,7 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
     stepNumber: 2,
     title: "Cold Storage & Inventory",
     speech:
-      "Over here is the commercial refrigerator. Click it anytime to open Smart Inventory Prediction—track stock on hand, days remaining, incoming orders, and expiry alerts.",
+      "Okay, first stop — the fridge. Tap it any time and you'll see exactly what's in stock, how many days each item will last, and what's about to expire. The AI flags anything running low before it becomes a problem.",
     objectId: "refrigerator",
     gesture: "point",
     robotPosition: [-3.2, 0.45, 0.2],
@@ -70,7 +70,7 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
     stepNumber: 3,
     title: "Ingredient Storage Shelves",
     speech:
-      "These stainless shelves manage your Ingredient Catalog—unit costs, par levels, safety stock thresholds, and storage types across dry, chilled, and frozen goods.",
+      "These shelves are your ingredient catalog. It's where you keep unit costs, par levels and safety stock — basically, how much of everything you should always have on hand.",
     objectId: "shelves",
     gesture: "point",
     robotPosition: [-2.0, 0.45, -2.0],
@@ -89,7 +89,7 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
     stepNumber: 4,
     title: "Central Preparation Island",
     speech:
-      "At the central preparation island, SciPy linear optimization builds your daily Preparation Planner—balancing predicted demand against live stock and leftover risk.",
+      "Now this island is where the morning plan comes together. The AI looks at tomorrow's predicted demand and your current stock, and tells you how many portions of each dish to prep — so you're not cooking food nobody orders.",
     objectId: "prep_island",
     gesture: "nod",
     robotPosition: [0.0, 0.45, 1.8],
@@ -108,7 +108,7 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
     stepNumber: 5,
     title: "Food-Return Counter",
     speech:
-      "When plates return from service, use the Food-Return Counter to log returned or wasted food by category, dish, weight, and meal period with automatic cost calculation.",
+      "When plates come back from the dining room, this is where you log the leftovers. Just pick the dish, enter the weight, and TrayTrack works out what it cost you — no calculator needed.",
     objectId: "return_counter",
     gesture: "point",
     robotPosition: [1.9, 0.45, -1.2],
@@ -127,7 +127,7 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
     stepNumber: 6,
     title: "Sorted Waste Bins",
     speech:
-      "The sorted waste station opens Waste Management—audit every logged entry, filter by spoilage, prep trim, or plate leftover, and edit or soft-delete records.",
+      "And these bins are your waste ledger. Every entry is sorted — plate leftovers, prep trimmings, spoilage — so you can quickly see where the food is really going.",
     objectId: "waste_bins",
     gesture: "point",
     robotPosition: [-1.4, 0.45, 2.2],
@@ -146,7 +146,7 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
     stepNumber: 7,
     title: "Digital Kitchen Analytics Screen",
     speech:
-      "Up on the kitchen wall is your live Analytics Display—inspect waste trends, actual versus XGBoost predicted demand, ingredient consumption, and export CSV or PDF reports.",
+      "Up on the wall is the live analytics screen. Waste trends, meals served versus what the AI predicted, ingredient usage — and you can export any of it as a PDF report for your manager.",
     objectId: "analytics_screen",
     gesture: "nod",
     robotPosition: [0.3, 0.45, -2.2],
@@ -163,9 +163,9 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
   {
     id: "ai_station_wrap",
     stepNumber: 8,
-    title: "All 9 AI Capabilities in One Station",
+    title: "Your AI Station",
     speech:
-      "Back at my smart station, all 9 AI tools live together: Food Waste Vision, Waste Insights, Demand Forecasting, Inventory & Expiry Predictions, Prep Recommendations, Decision Center, Anomaly Detection, and Sustainability Analysis. You're all set, Chef!",
+      "And we're back at my station. This is where all the AI lives — plate photo scanning, waste insights, demand forecasts, expiry warnings, prep suggestions, anomaly alerts and sustainability. Just ask me anything, in plain words. You're all set, {name}!",
     objectId: "robot_station",
     gesture: "wave",
     robotPosition: [4.2, 0.45, 2.2],
@@ -173,3 +173,33 @@ export const ROBOT_TOUR_STEPS: TourStepConfig[] = [
     opensAiPanel: true,
   },
 ];
+
+/**
+ * ALL-CAPS words get spelled out letter by letter by speech engines ("T-E-J-A..."),
+ * so title-case them. Short words (<= 3 letters, e.g. "PHD", "BBQ") stay as acronyms.
+ */
+function speakableCase(text: string): string {
+  return text
+    .split(/(\s+)/)
+    .map((w) =>
+      w.length > 3 && w === w.toUpperCase() && /[A-Z]/.test(w)
+        ? w.charAt(0) + w.slice(1).toLowerCase()
+        : w
+    )
+    .join("");
+}
+
+/** Fills {name} / {restaurant} placeholders so the guide talks to the signed-in user. */
+export function personalizeSpeech(
+  speech: string,
+  ctx: { fullName?: string | null; restaurantName?: string | null }
+): string {
+  const first = speakableCase((ctx.fullName || "").trim().split(/\s+/)[0] || "") || "Chef";
+  const restaurant = speakableCase((ctx.restaurantName || "").trim()) || "your kitchen";
+  return speech.replace(/\{name\}/g, first).replace(/\{restaurant\}/g, restaurant);
+}
+
+/** File name (without extension) for the user's own recorded clip of a step, in public/voice/. */
+export function tourClipId(stepId: string): string {
+  return `tour-${stepId}`;
+}

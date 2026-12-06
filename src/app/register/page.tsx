@@ -32,7 +32,7 @@ export default function RegisterPage() {
     setResendNotice(null);
     try {
       const supabase = createClient();
-      const emailRedirectTo = `${window.location.origin}/auth/callback?next=/dashboard`;
+      const emailRedirectTo = `${window.location.origin}/auth/callback?next=/`;
       const { data, error: signUpErr } = await supabase.auth.signUp({
         email,
         password,
@@ -43,7 +43,7 @@ export default function RegisterPage() {
       });
       if (signUpErr) throw signUpErr;
       if (data.session) {
-        router.push("/dashboard");
+        router.push("/");
         router.refresh();
       } else {
         setVerificationSent(true);
@@ -66,7 +66,7 @@ export default function RegisterPage() {
         type: "signup",
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
         },
       });
       if (resendErr) throw resendErr;
