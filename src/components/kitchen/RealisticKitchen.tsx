@@ -4,21 +4,21 @@ import * as React from "react";
 import type { KitchenSpot } from "@/lib/tour-steps";
 import { cn } from "@/lib/utils";
 
-// Background: public/images/kitchen-real.webp (1948x877). All positions are % of that image.
-const IMG_W = 1948;
+// Background: public/images/kitchen-real.webp (1370x877, natural kitchen photo, no text). All positions are % of that image.
+const IMG_W = 1370;
 const IMG_H = 877;
 
 /** Where the robot's base (feet) hovers for each spot. */
 const SPOTS: Record<KitchenSpot, { x: number; y: number }> = {
-  station: { x: 82.8, y: 68.5 },
-  fridge: { x: 11, y: 63 },
-  shelves: { x: 27, y: 53 },
-  island: { x: 26, y: 67 },
-  stove: { x: 44, y: 57 },
-  plates: { x: 48, y: 71 },
-  rightShelves: { x: 66, y: 60 },
-  front: { x: 60, y: 72 },
-  plants: { x: 91, y: 66 },
+  station: { x: 82, y: 78 },
+  fridge: { x: 18, y: 72 },
+  shelves: { x: 37, y: 58 },
+  island: { x: 30, y: 74 },
+  stove: { x: 62, y: 60 },
+  plates: { x: 70, y: 74 },
+  rightShelves: { x: 84, y: 64 },
+  front: { x: 50, y: 76 },
+  plants: { x: 9, y: 66 },
 };
 
 /** Robot sprite size at the station, as % of image height/width. */
@@ -26,13 +26,13 @@ const ROBOT_H = 29.5;
 const ROBOT_ASPECT = 458 / 518;
 
 const HOTSPOTS: Array<{ id: KitchenSpot; label: string; sub: string; route?: string; x: number; y: number }> = [
-  { id: "fridge", label: "Cold Storage", sub: "Smart Inventory", route: "/inventory", x: 8, y: 44 },
-  { id: "shelves", label: "Ingredient Shelves", sub: "Catalog & par levels", route: "/ingredients", x: 25, y: 32 },
-  { id: "stove", label: "Cooking Line", sub: "Menu & Recipes", route: "/menu", x: 46, y: 40 },
-  { id: "island", label: "Prep Island", sub: "Preparation Planner", route: "/preparation-planner", x: 44, y: 63 },
-  { id: "plates", label: "Return Counter", sub: "Log waste · AI plate scan", route: "/waste", x: 30, y: 76 },
-  { id: "rightShelves", label: "Forecast Board", sub: "Demand Forecasting", route: "/forecasting", x: 66, y: 44 },
-  { id: "plants", label: "Green Corner", sub: "Sustainability", route: "/sustainability", x: 95, y: 50 },
+  { id: "fridge", label: "Cold Storage", sub: "Smart Inventory", route: "/inventory", x: 11, y: 46 },
+  { id: "shelves", label: "Ingredient Shelves", sub: "Catalog & par levels", route: "/ingredients", x: 35, y: 33 },
+  { id: "stove", label: "Cooking Line", sub: "Menu & Recipes", route: "/menu", x: 62, y: 47 },
+  { id: "island", label: "Prep Island", sub: "Preparation Planner", route: "/preparation-planner", x: 50, y: 66 },
+  { id: "plates", label: "Plate Return", sub: "Log waste · AI plate scan", route: "/waste", x: 68, y: 79 },
+  { id: "rightShelves", label: "Forecast Board", sub: "Demand Forecasting", route: "/forecasting", x: 91, y: 45 },
+  { id: "plants", label: "Green Corner", sub: "Sustainability", route: "/sustainability", x: 6, y: 22 },
 ];
 
 function useCoverBox(ref: React.RefObject<HTMLDivElement | null>) {
@@ -102,7 +102,6 @@ export function RealisticKitchen({
   const depth = Math.min(1.15, Math.max(0.72, pos.y / SPOTS.station.y));
   const robotHpct = ROBOT_H * depth;
   const robotWpct = ((robotHpct * IMG_H) / IMG_W) * ROBOT_ASPECT;
-  const awayFromStation = spot !== "station";
 
   // On narrow screens the photo is wider than the viewport: pan the "camera" to follow the robot.
   const overflowX = Math.max(0, box.w - box.cw);
@@ -128,19 +127,6 @@ export function RealisticKitchen({
         />
         {/* cinematic vignette so overlays stay readable */}
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.55)_100%)]" />
-
-        {/* Hologram projector at the AI station while the robot is out on tour */}
-        <div
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute transition-opacity duration-700",
-            awayFromStation ? "opacity-100" : "opacity-0"
-          )}
-          style={{ left: "76%", top: "36%", width: "14%", height: "34%" }}
-        >
-          <div className="tt-holo absolute inset-0 rounded-[40%] bg-[radial-gradient(ellipse_at_center,rgba(46,204,113,0.55),rgba(16,80,48,0.75)_55%,rgba(5,20,12,0.9)_100%)] blur-[2px]" />
-          <div className="absolute inset-x-[30%] bottom-[8%] top-[10%] rounded-full bg-gradient-to-t from-[#2ecc71]/70 via-[#2ecc71]/20 to-transparent blur-md" />
-        </div>
 
         {/* Clickable stations */}
         {!tourActive &&

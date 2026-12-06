@@ -93,6 +93,11 @@ export function RobotTour() {
   React.useEffect(() => {
     if (!tourActive) return;
     if (pathname !== targetRoute) router.push(targetRoute);
+    // Dev builds compile pages on first visit and a navigation can get dropped: retry once
+    const retry = window.setTimeout(() => {
+      if (window.location.pathname !== targetRoute) router.push(targetRoute);
+    }, 3000);
+    return () => window.clearTimeout(retry);
     // only react to step changes, not to every pathname change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourActive, step.id]);
@@ -306,7 +311,15 @@ export function RobotTour() {
               {ui.replay} · {VOICE_SOURCE_LABEL[voiceSource]}
             </button>
           ) : null}
-          {!onTargetPage && <span className="text-slate-500">→ {targetRoute}</span>}
+          {!onTargetPage && (
+            <button
+              type="button"
+              onClick={() => router.push(targetRoute)}
+              className="text-[#86efac] underline decoration-dotted hover:text-white cursor-pointer"
+            >
+              → {targetRoute}
+            </button>
+          )}
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

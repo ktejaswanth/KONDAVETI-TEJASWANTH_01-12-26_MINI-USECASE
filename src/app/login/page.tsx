@@ -12,6 +12,10 @@ import { LanguagePicker } from "@/components/ui/language-picker";
 import { getStoredLanguage, requestTourOnLogin, storeLanguage, type AppLanguage } from "@/lib/i18n/languages";
 import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
 
+// Demo account shown on the login screen. Set these in .env.local / Vercel env (not committed to git).
+const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL || "";
+const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "";
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
@@ -130,6 +134,31 @@ export default function LoginPage() {
           {notice && (
             <div className="mb-4 rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/12 p-3 text-xs text-[#86efac]">
               {notice}
+            </div>
+          )}
+          {DEMO_EMAIL && DEMO_PASSWORD && (
+            <div className="mb-4 rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/[0.07] p-3 text-xs">
+              <div className="mb-1.5 font-semibold text-[#86efac]">Demo credentials</div>
+              <div className="space-y-0.5 text-slate-300">
+                <div>
+                  Email: <span className="select-all font-mono text-white">{DEMO_EMAIL}</span>
+                </div>
+                <div>
+                  Password: <span className="select-all font-mono text-white">{DEMO_PASSWORD}</span>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2 w-full"
+                onClick={() => {
+                  setEmail(DEMO_EMAIL);
+                  setPassword(DEMO_PASSWORD);
+                }}
+              >
+                Use demo account
+              </Button>
             </div>
           )}
           <form onSubmit={handleSubmit} className="space-y-4">
