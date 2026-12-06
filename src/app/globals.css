@@ -1,24 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --tt-bg: #f5f7fa;
-  --tt-surface: #ffffff;
-  --tt-surface-muted: #eef2ff;
-  --tt-border: #e2e8f0;
-  --tt-forest: #1e1b4b;
-  --tt-forest-hover: #312e81;
-  --tt-indigo: #1e1b4b;
-  --tt-indigo-hover: #312e81;
-  --tt-emerald: #0ea5e9;
-  --tt-emerald-dark: #0284c7;
-  --tt-emerald-soft: #eff6ff;
-  --tt-cyan: #0ea5e9;
-  --tt-cyan-dark: #0284c7;
-  --tt-text: #0f172a;
-  --tt-text-muted: #475569;
-  --tt-text-subtle: #64748b;
-  --tt-danger: #dc2626;
-  --tt-warning: #d97706;
+  --tt-bg: #090d0b;
+  --tt-bg-elevated: #111916;
+  --tt-surface: rgba(15, 22, 19, 0.82);
+  --tt-surface-muted: rgba(25, 36, 31, 0.75);
+  --tt-border: rgba(255, 255, 255, 0.1);
+  --tt-forest: #0f2419;
+  --tt-forest-hover: #163324;
+  --tt-emerald: #2ecc71;
+  --tt-emerald-dark: #22a85a;
+  --tt-emerald-soft: rgba(46, 204, 113, 0.14);
+  --tt-amber: #f59e0b;
+  --tt-text: #f8fafc;
+  --tt-text-muted: #cbd5e1;
+  --tt-text-subtle: #94a3b8;
+  --tt-danger: #ef4444;
+  --tt-warning: #f59e0b;
 }
 
 body {
@@ -32,18 +30,29 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom sleek scrollbar */
+.tt-glass {
+  background: rgba(14, 21, 18, 0.76);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tt-emerald-glow {
+  box-shadow: 0 0 24px rgba(46, 204, 113, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Custom sleek dark scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(9, 13, 11, 0.6);
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(148, 163, 184, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(46, 204, 113, 0.55);
 }
