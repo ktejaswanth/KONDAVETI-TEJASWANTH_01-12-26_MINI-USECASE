@@ -2,26 +2,31 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { useRestaurant } from "@/components/layout/RestaurantContext";
+import { APP_LANGUAGES, TOUR_UI, type AppLanguage } from "@/lib/i18n/languages";
+import { setTourLive } from "@/lib/tour-live";
 import {
-  Bot,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Pause,
-  Play,
-  SkipForward,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import { personalizeSpeech, ROBOT_TOUR_STEPS, tourClipId } from "@/lib/tour-steps";
+  FEATURE_COUNT,
+  OVERVIEW_HOPS,
+  ROBOT_TOUR_STEPS,
+  stepText,
+  tourClipId,
+} from "@/lib/tour-steps";
+import { cn } from "@/lib/utils";
 import {
   getNarrator,
   prefetchNarration,
   VOICE_SOURCE_LABEL,
   type VoiceSource,
 } from "@/lib/voice/narrator";
-import { cn } from "@/lib/utils";
-import { useRestaurant } from "@/components/layout/RestaurantContext";
+
+const ADVANCE_DELAY_MS = 1100;
+
+/** Rough reading time when the voice is muted, so the auto tour still moves on. */
+function silentDurationMs(text: string) {
+  return Math.min(22000, Math.max(5000, text.length * 55));
+}
 
 export function RobotTour() {
   const pathname = usePathname() || "/";
@@ -36,6 +41,8 @@ export function RobotTour() {
     closeAiPanel,
     userProfile,
     activeRestaurant,
+    language,
+    setLanguage,
   } = useRestaurant();
 
   // The guided tour belongs to the signed-in experience; never show or speak it on auth pages.
@@ -45,312 +52,299 @@ export function RobotTour() {
   const [paused, setPaused] = React.useState(false);
   const [muted, setMuted] = React.useState(false);
   const [speaking, setSpeaking] = React.useState(false);
+  const [preparing, setPreparing] = React.useState(false);
   const [voiceSource, setVoiceSource] = React.useState<VoiceSource | null>(null);
   const [needsTap, setNeedsTap] = React.useState(false);
-  const [preparing, setPreparing] = React.useState(false);
   const [replayNonce, setReplayNonce] = React.useState(0);
 
-  const step = ROBOT_TOUR_STEPS[tourStepIndex] || ROBOT_TOUR_STEPS[0];
-  const isLast = tourStepIndex >= ROBOT_TOUR_STEPS.length - 1;
-  const isOnStepRoute = Boolean(step.route && pathname === step.route);
-
-  const personalize = React.useCallback(
-    (text: string) =>
-      personalizeSpeech(text, {
-        fullName: userProfile?.full_name,
-        restaurantName: activeRestaurant?.name,
-      }),
+  const total = ROBOT_TOUR_STEPS.length;
+  const step = ROBOT_TOUR_STEPS[Math.min(tourStepIndex, total - 1)] || ROBOT_TOUR_STEPS[0];
+  const isLast = tourStepIndex >= total - 1;
+  const ui = TOUR_UI[language];
+  const who = React.useMemo(
+    () => ({ fullName: userProfile?.full_name, restaurantName: activeRestaurant?.name }),
     [userProfile?.full_name, activeRestaurant?.name]
   );
-  const spokenText = personalize(step.speech);
+  const { title, speech } = stepText(step, language, who);
+  const targetRoute = step.route ?? "/";
+  const onTargetPage = pathname === targetRoute;
 
-  // Human-like narration: user's own recording -> Gemini AI voice -> best browser voice
+  const finish = React.useCallback(async () => {
+    getNarrator().stop();
+    setTourLive({ speaking: false, spotOverride: null });
+    closeAiPanel();
+    await completeTour();
+    router.push("/");
+  }, [closeAiPanel, completeTour, router]);
+
+  const goTo = React.useCallback(
+    (idx: number) => {
+      if (idx < 0) return;
+      if (idx >= total) {
+        void finish();
+        return;
+      }
+      setTourStepIndex(idx);
+    },
+    [finish, setTourStepIndex, total]
+  );
+
+  // 1) Each step opens its own page automatically (home for intro/overview/outro)
+  React.useEffect(() => {
+    if (!tourActive) return;
+    if (pathname !== targetRoute) router.push(targetRoute);
+    // only react to step changes, not to every pathname change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourActive, step.id]);
+
+  // 2) AI Assistant step opens the chat panel
+  React.useEffect(() => {
+    if (!tourActive || !step.opensAiPanel) return;
+    const t = window.setTimeout(() => openAiPanel("chat"), 500);
+    return () => {
+      window.clearTimeout(t);
+      closeAiPanel();
+    };
+  }, [tourActive, step.opensAiPanel, step.id, openAiPanel, closeAiPanel]);
+
+  // 3) Overview: robot walks around the kitchen stations while talking
+  React.useEffect(() => {
+    if (!tourActive || step.kind !== "overview" || paused) {
+      setTourLive({ spotOverride: null });
+      return;
+    }
+    let i = 0;
+    setTourLive({ spotOverride: OVERVIEW_HOPS[0] });
+    const iv = window.setInterval(() => {
+      i = Math.min(i + 1, OVERVIEW_HOPS.length - 1);
+      setTourLive({ spotOverride: OVERVIEW_HOPS[i] });
+    }, 3200);
+    return () => {
+      window.clearInterval(iv);
+      setTourLive({ spotOverride: null });
+    };
+  }, [tourActive, step.kind, step.id, paused]);
+
+  // 4) Narrate in the chosen language, then auto-advance to the next feature
   React.useEffect(() => {
     const narrator = getNarrator();
-    if (!tourActive || paused || muted) {
+    if (!tourActive || paused) {
       narrator.stop();
       return;
     }
 
     let cancelled = false;
-    (async () => {
-      setNeedsTap(false);
-      setPreparing(true);
-      const source = await narrator.speak(spokenText, {
-        clipId: tourClipId(step.id),
-        onStart: (src) => {
-          if (cancelled) return;
-          setVoiceSource(src);
-          setPreparing(false);
-          setSpeaking(true);
-        },
-        onEnd: () => {
-          if (!cancelled) setSpeaking(false);
-        },
-      });
-      if (!cancelled) setPreparing(false);
-      if (!cancelled && source === null) {
-        setSpeaking(false);
-        setNeedsTap(true);
-      }
-    })();
+    let advanceTimer: number | undefined;
+    const scheduleNext = (delay: number) => {
+      advanceTimer = window.setTimeout(() => {
+        if (!cancelled) goTo(tourStepIndex + 1);
+      }, delay);
+    };
+
+    if (muted) {
+      narrator.stop();
+      scheduleNext(silentDurationMs(speech));
+    } else {
+      (async () => {
+        setNeedsTap(false);
+        setPreparing(true);
+        const source = await narrator.speak(speech, {
+          clipId: tourClipId(step.id, language),
+          language,
+          onStart: (src) => {
+            if (cancelled) return;
+            setVoiceSource(src);
+            setPreparing(false);
+            setSpeaking(true);
+            setTourLive({ speaking: true });
+          },
+          onEnd: () => {
+            if (cancelled) return;
+            setSpeaking(false);
+            setTourLive({ speaking: false });
+            scheduleNext(ADVANCE_DELAY_MS);
+          },
+        });
+        if (cancelled) return;
+        setPreparing(false);
+        if (source === null) {
+          // Browser blocked audio until the user interacts: wait for a tap
+          setSpeaking(false);
+          setNeedsTap(true);
+        }
+      })();
+    }
 
     // Warm up the next line so it starts without a pause
     const next = ROBOT_TOUR_STEPS[tourStepIndex + 1];
-    if (next) prefetchNarration(personalize(next.speech), tourClipId(next.id));
+    if (next) prefetchNarration(stepText(next, language, who).speech, tourClipId(next.id, language), language);
 
     return () => {
       cancelled = true;
+      if (advanceTimer) window.clearTimeout(advanceTimer);
       setSpeaking(false);
       setPreparing(false);
+      setTourLive({ speaking: false });
       narrator.stop();
     };
-  }, [tourActive, paused, muted, step.id, spokenText, tourStepIndex, personalize, replayNonce]);
+  }, [tourActive, paused, muted, step.id, speech, language, tourStepIndex, goTo, who, replayNonce]);
 
-  // On final step (step 8), briefly open AI Assistant panel on desktop so user sees all 9 AI tools
   React.useEffect(() => {
-    if (tourActive && step.opensAiPanel && pathname === "/") {
-      const t = window.setTimeout(() => openAiPanel("chat"), 650);
-      return () => window.clearTimeout(t);
-    }
-  }, [tourActive, step.opensAiPanel, pathname, openAiPanel]);
+    if (!tourActive) setTourLive({ speaking: false, spotOverride: null });
+  }, [tourActive]);
 
   if (!tourActive) return null;
 
-  async function handleFinishOrSkip() {
-    getNarrator().stop();
-    closeAiPanel();
-    await completeTour();
-    if (pathname !== "/") {
-      router.push("/");
-    }
-  }
-
-  function handleBack() {
-    if (tourStepIndex <= 0) return;
-    closeAiPanel();
-    const prevIdx = tourStepIndex - 1;
-    setTourStepIndex(prevIdx);
-    if (pathname !== "/") {
-      router.push("/");
-    }
-  }
-
-  async function handleNext() {
-    if (isLast) {
-      await handleFinishOrSkip();
-      return;
-    }
-
-    // Step 2 (Refrigerator): if currently on '/', first open the Inventory page behind spotlight overlay
-    if (step.id === "refrigerator" && pathname === "/" && step.route) {
-      router.push(step.route);
-      return;
-    }
-
-    const nextIdx = tourStepIndex + 1;
-    setTourStepIndex(nextIdx);
-    if (pathname !== "/") {
-      router.push("/");
-    }
-  }
-
-  function handleInspectPage() {
-    if (!step.route) return;
-    if (pathname === step.route) {
-      router.push("/");
-    } else {
-      router.push(step.route);
-    }
-  }
+  const showPageRobot = pathname !== "/";
+  const progressLabel =
+    step.kind === "feature" && step.featureNumber
+      ? `${ui.step(step.stepNumber, total)} · ${step.featureNumber}/${FEATURE_COUNT}`
+      : ui.step(step.stepNumber, total);
 
   return (
-    <>
-      {/* Spotlight highlight cards when viewing an actual route during tour */}
-      {isOnStepRoute && step.pageHighlights && step.pageHighlights.length > 0 && (
-        <div className="pointer-events-none fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px]">
-          <div className="pointer-events-auto mx-auto mt-20 max-w-2xl px-4">
-            <div className="rounded-2xl border border-[#2ecc71]/55 bg-[#0a1610]/95 p-4 shadow-[0_0_40px_rgba(46,204,113,0.28)]">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#2ecc71]">
-                  Spotlight on {step.title}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => router.push("/")}
-                  className="text-[11px] font-medium text-slate-300 hover:text-white underline cursor-pointer"
-                >
-                  Return to 3D Kitchen
-                </button>
-              </div>
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {step.pageHighlights.map((hl) => (
-                  <div
-                    key={hl.title}
-                    className="rounded-xl border border-white/12 bg-white/[0.04] p-3"
-                  >
-                    <div className="text-xs font-semibold text-white">{hl.title}</div>
-                    <div className="mt-1 text-[11px] text-slate-300 leading-relaxed">
-                      {hl.detail}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+    <div
+      role="region"
+      aria-label="Guided Kitchen Tour"
+      lang={APP_LANGUAGES.find((l) => l.id === language)?.bcp47}
+      className="fixed bottom-4 left-1/2 z-50 w-[min(94vw,680px)] -translate-x-1/2"
+    >
+      {/* Animated robot guide riding on the dock while touring the pages */}
+      {showPageRobot && (
+        <div key={step.id} className="tt-enter pointer-events-none absolute -top-[118px] left-3 h-[130px] w-[115px]">
+          {speaking && <span className="absolute inset-4 animate-pulse rounded-full bg-[#2ecc71]/35 blur-2xl" />}
+          <span className={cn("tt-robot absolute inset-0 block", speaking && "tt-robot-talking")}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/tray-robot.webp" alt="Tray, the AI guide" className="h-full w-full object-contain drop-shadow-[0_10px_20px_rgba(0,0,0,0.7)]" />
+          </span>
         </div>
       )}
 
-      {/* Compact Tour Control Dock (bottom-center/left so 3D scene stays visible) */}
-      <div
-        role="region"
-        aria-label="Guided Kitchen Tour"
-        className="fixed bottom-4 left-1/2 z-50 w-[min(94vw,640px)] -translate-x-1/2 rounded-2xl border border-[#2ecc71]/45 bg-[#09140f]/92 p-4 text-slate-100 shadow-[0_16px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl"
-      >
-        <div className="flex items-start gap-3">
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2ecc71]/40 bg-[#2ecc71]/15 text-[#2ecc71]">
-            {speaking && (
-              <span className="absolute inset-0 animate-ping rounded-xl border border-[#2ecc71]/60" aria-hidden="true" />
-            )}
-            <Bot className="h-5 w-5" />
+      <div className="rounded-2xl border border-[#2ecc71]/45 bg-[#09140f]/94 p-4 text-slate-100 shadow-[0_16px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+        <div className={cn("flex flex-wrap items-center justify-between gap-2", showPageRobot && "pl-[112px]")}>
+          <div className="min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#4ade80]">{progressLabel}</div>
+            <div className="truncate text-sm font-bold text-white">{title}</div>
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-white">
-                Step {step.stepNumber} of {ROBOT_TOUR_STEPS.length} — {step.title}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setMuted((m) => !m)}
-                  aria-label={muted ? "Unmute robot voice" : "Mute robot voice"}
-                  title={muted ? "Unmute voice" : "Mute voice"}
-                  className="rounded-lg border border-white/15 bg-white/[0.05] p-1.5 text-slate-300 hover:text-white cursor-pointer"
-                >
-                  {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#2ecc71]" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaused((p) => !p)}
-                  aria-label={paused ? "Resume tour" : "Pause tour"}
-                  title={paused ? "Resume" : "Pause"}
-                  className="rounded-lg border border-white/15 bg-white/[0.05] p-1.5 text-slate-300 hover:text-white cursor-pointer"
-                >
-                  {paused ? <Play className="h-3.5 w-3.5 text-[#2ecc71]" /> : <Pause className="h-3.5 w-3.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleFinishOrSkip()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white cursor-pointer"
-                >
-                  <SkipForward className="h-3 w-3" />
-                  Skip tour
-                </button>
-              </div>
-            </div>
+          <div className="flex items-center gap-1">
+            <select
+              aria-label={ui.language}
+              value={language}
+              onChange={(e) => void setLanguage(e.target.value as AppLanguage)}
+              className="h-7 rounded-lg border border-white/15 bg-[#0d1a13] px-1.5 text-[11px] text-slate-200 cursor-pointer"
+            >
+              {APP_LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.native}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? "Unmute robot voice" : "Mute robot voice"}
+              className="rounded-lg border border-white/15 bg-white/[0.05] p-1.5 text-slate-300 hover:text-white cursor-pointer"
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#2ecc71]" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaused((p) => !p)}
+              aria-label={paused ? ui.resume : ui.pause}
+              title={paused ? ui.resume : ui.pause}
+              className="rounded-lg border border-white/15 bg-white/[0.05] p-1.5 text-slate-300 hover:text-white cursor-pointer"
+            >
+              {paused ? <Play className="h-3.5 w-3.5 text-[#2ecc71]" /> : <Pause className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void finish()}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white cursor-pointer"
+            >
+              <SkipForward className="h-3 w-3" />
+              {ui.skip}
+            </button>
+          </div>
+        </div>
 
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-200">{spokenText}</p>
+        <p className="mt-2 max-h-28 overflow-y-auto text-[13px] leading-relaxed text-slate-200">{speech}</p>
 
-            <div className="mt-1.5 flex min-h-[18px] flex-wrap items-center gap-2 text-[10px] text-slate-400" aria-live="polite">
-              {needsTap && !muted && !paused ? (
-                <button
-                  type="button"
-                  onClick={() => setReplayNonce((n) => n + 1)}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#2ecc71]/45 bg-[#2ecc71]/12 px-2 py-0.5 font-semibold text-[#86efac] hover:bg-[#2ecc71]/20 cursor-pointer"
-                >
-                  <Play className="h-3 w-3" /> Tap to hear the guide
-                </button>
-              ) : preparing && !muted && !paused ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 animate-spin rounded-full border border-[#2ecc71]/30 border-t-[#2ecc71]" />
-                  Preparing voice…
-                </span>
-              ) : speaking && voiceSource ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="flex items-end gap-[2px]" aria-hidden="true">
-                    {[0, 1, 2, 3].map((i) => (
-                      <span
-                        key={i}
-                        className="w-[3px] animate-pulse rounded-sm bg-[#2ecc71]"
-                        style={{ height: `${6 + ((i * 5) % 9)}px`, animationDelay: `${i * 120}ms` }}
-                      />
-                    ))}
-                  </span>
-                  Speaking · {VOICE_SOURCE_LABEL[voiceSource]}
-                </span>
-              ) : voiceSource ? (
-                <button
-                  type="button"
-                  onClick={() => setReplayNonce((n) => n + 1)}
-                  className="underline decoration-dotted hover:text-slate-200 cursor-pointer"
-                >
-                  Replay · {VOICE_SOURCE_LABEL[voiceSource]}
-                </button>
-              ) : null}
-            </div>
-
-            {/* Progress dots + navigation */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5" aria-label="Tour progress">
-                {ROBOT_TOUR_STEPS.map((s, idx) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-label={`Jump to step ${idx + 1}`}
-                    onClick={() => {
-                      closeAiPanel();
-                      setTourStepIndex(idx);
-                      if (pathname !== "/") router.push("/");
-                    }}
-                    className={cn(
-                      "h-2 rounded-full transition-all cursor-pointer",
-                      idx === tourStepIndex
-                        ? "w-5 bg-[#2ecc71]"
-                        : idx < tourStepIndex
-                          ? "w-2 bg-[#2ecc71]/55"
-                          : "w-2 bg-white/20"
-                    )}
+        <div className="mt-1.5 flex min-h-[18px] flex-wrap items-center gap-2 text-[10px] text-slate-400" aria-live="polite">
+          {needsTap && !muted && !paused ? (
+            <button
+              type="button"
+              onClick={() => setReplayNonce((n) => n + 1)}
+              className="inline-flex items-center gap-1 rounded-full border border-[#2ecc71]/45 bg-[#2ecc71]/12 px-2 py-0.5 font-semibold text-[#86efac] hover:bg-[#2ecc71]/20 cursor-pointer"
+            >
+              <Play className="h-3 w-3" /> {ui.tapToHear}
+            </button>
+          ) : paused ? (
+            <span>{ui.pause} ·</span>
+          ) : preparing && !muted ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 animate-spin rounded-full border border-[#2ecc71]/30 border-t-[#2ecc71]" />
+              {ui.preparing}
+            </span>
+          ) : speaking && voiceSource ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="flex items-end gap-[2px]" aria-hidden="true">
+                {[0, 1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className="w-[3px] animate-pulse rounded-sm bg-[#2ecc71]"
+                    style={{ height: `${6 + ((i * 5) % 9)}px`, animationDelay: `${i * 120}ms` }}
                   />
                 ))}
-              </div>
+              </span>
+              {VOICE_SOURCE_LABEL[voiceSource]}
+            </span>
+          ) : voiceSource ? (
+            <button
+              type="button"
+              onClick={() => setReplayNonce((n) => n + 1)}
+              className="underline decoration-dotted hover:text-slate-200 cursor-pointer"
+            >
+              {ui.replay} · {VOICE_SOURCE_LABEL[voiceSource]}
+            </button>
+          ) : null}
+          {!onTargetPage && <span className="text-slate-500">→ {targetRoute}</span>}
+        </div>
 
-              <div className="flex items-center gap-2">
-                {step.route && (
-                  <button
-                    type="button"
-                    onClick={handleInspectPage}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#2ecc71]/40 bg-[#2ecc71]/12 px-2.5 py-1.5 text-[11px] font-medium text-[#86efac] hover:bg-[#2ecc71]/20 cursor-pointer"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    {isOnStepRoute ? "Back to Kitchen" : "Inspect Page"}
-                  </button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1" aria-label="Tour progress">
+            {ROBOT_TOUR_STEPS.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-label={`Jump to step ${idx + 1}`}
+                onClick={() => goTo(idx)}
+                className={cn(
+                  "h-1.5 rounded-full transition-all cursor-pointer",
+                  idx === tourStepIndex ? "w-5 bg-[#2ecc71]" : idx < tourStepIndex ? "w-1.5 bg-[#2ecc71]/55" : "w-1.5 bg-white/20"
                 )}
-                <button
-                  type="button"
-                  onClick={handleBack}
-                  disabled={tourStepIndex === 0}
-                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  Back
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleNext()}
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#2ecc71] px-3.5 py-1.5 text-xs font-semibold text-[#051a0d] hover:bg-[#3ee082] cursor-pointer"
-                >
-                  {isLast
-                    ? "Finish"
-                    : step.id === "refrigerator" && pathname === "/"
-                      ? "Open Inventory"
-                      : "Next"}
-                  {!isLast && <ChevronRight className="h-3.5 w-3.5" />}
-                </button>
-              </div>
-            </div>
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => goTo(tourStepIndex - 1)}
+              disabled={tourStepIndex === 0}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              {ui.back}
+            </button>
+            <button
+              type="button"
+              onClick={() => goTo(tourStepIndex + 1)}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#2ecc71] px-3.5 py-1.5 text-xs font-semibold text-[#051a0d] hover:bg-[#3ee082] cursor-pointer"
+            >
+              {isLast ? ui.finish : ui.next}
+              {!isLast && <ChevronRight className="h-3.5 w-3.5" />}
+            </button>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

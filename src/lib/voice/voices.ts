@@ -23,7 +23,8 @@ export const VOICE_ACCENTS = [
 
 export type VoiceAccentId = (typeof VOICE_ACCENTS)[number]["id"];
 
-export const DEFAULT_AI_VOICE: AiVoiceId = "Kore";
+// Male default to match the owner's own voice and the guide persona ("Tray")
+export const DEFAULT_AI_VOICE: AiVoiceId = "Puck";
 export const DEFAULT_ACCENT: VoiceAccentId = "indian";
 
 export function isAiVoiceId(v: unknown): v is AiVoiceId {
