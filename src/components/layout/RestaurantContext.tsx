@@ -2,6 +2,13 @@
 
 import * as React from "react";
 import { useRestaurantRealtime } from "@/lib/hooks/useRestaurantRealtime";
+import {
+  DEFAULT_LANGUAGE,
+  getStoredLanguage,
+  isAppLanguage,
+  storeLanguage,
+  type AppLanguage,
+} from "@/lib/i18n/languages";
 
 export interface RestaurantSummary {
   id: string;
@@ -19,6 +26,7 @@ export interface UserProfileSummary {
   full_name: string;
   avatar_url?: string | null;
   tour_completed: boolean;
+  preferred_language?: AppLanguage | null;
 }
 
 export interface HealthSummary {
@@ -62,6 +70,9 @@ interface RestaurantContextValue {
   openAiPanel: (tab?: AiFeatureTab) => void;
   closeAiPanel: () => void;
   refreshContext: () => Promise<void>;
+  /** Language the AI guide speaks (Telugu / English / Hindi) */
+  language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => Promise<void>;
 }
 
 const TOUR_STORAGE_KEY = "traytrack_tour_completed_v1";
@@ -90,6 +101,7 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
 
   const [aiPanelOpen, setAiPanelOpen] = React.useState(false);
   const [aiPanelTab, setAiPanelTab] = React.useState<AiFeatureTab>("chat");
+  const [language, setLanguageState] = React.useState<AppLanguage>(DEFAULT_LANGUAGE);
 
   const loadHealth = React.useCallback(async () => {
     try {
@@ -144,7 +156,14 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
             full_name: p.full_name || "",
             avatar_url: p.avatar_url || null,
             tour_completed: Boolean(p.tour_completed),
+            preferred_language: isAppLanguage(p.preferred_language) ? p.preferred_language : null,
           });
+          // Account language wins; fall back to what was picked on this device (e.g. at login)
+          const lang = isAppLanguage(p.preferred_language)
+            ? p.preferred_language
+            : getStoredLanguage() ?? DEFAULT_LANGUAGE;
+          setLanguageState(lang);
+          storeLanguage(lang);
           const localDone =
             typeof window !== "undefined" &&
             window.localStorage.getItem(TOUR_STORAGE_KEY) === "true";
@@ -270,6 +289,24 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
     }
   }, [isAuthenticated]);
 
+  const setLanguage = React.useCallback(
+    async (lang: AppLanguage) => {
+      setLanguageState(lang);
+      storeLanguage(lang);
+      if (!isAuthenticated) return;
+      try {
+        await fetch("/api/v1/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preferred_language: lang }),
+        });
+      } catch {
+        // kept locally; will retry next change
+      }
+    },
+    [isAuthenticated]
+  );
+
   const startTour = React.useCallback((startIndex = 0) => {
     setAiPanelOpen(false);
     setTourStepIndex(startIndex);
@@ -312,6 +349,8 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
         openAiPanel,
         closeAiPanel,
         refreshContext: loadRestaurantsAndProfile,
+        language,
+        setLanguage,
       }}
     >
       {children}

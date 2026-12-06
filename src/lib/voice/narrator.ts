@@ -16,9 +16,10 @@ import {
   type VoiceAccentId,
 } from "./voices";
 import { getRecordedClip } from "./clip-store";
+import { DEFAULT_LANGUAGE, languageInfo, type AppLanguage } from "@/lib/i18n/languages";
 
 export type VoiceMode = "auto" | "own" | "ai" | "browser";
-export type VoiceSource = "own" | "ai" | "browser";
+export type VoiceSource = "own" | "clone" | "ai" | "browser";
 
 export interface VoicePrefs {
   mode: VoiceMode;
@@ -103,27 +104,32 @@ export function invalidateOwnClip(clipId: string) {
 }
 
 // ---------- AI (Gemini) voice ----------
-const aiAudioCache = new Map<string, Promise<string>>();
+interface AiAudio {
+  url: string;
+  cloned: boolean;
+}
+const aiAudioCache = new Map<string, Promise<AiAudio>>();
 
-function aiKey(text: string, prefs: VoicePrefs) {
-  return `${prefs.aiVoice}|${prefs.accent}|${text}`;
+function aiKey(text: string, prefs: VoicePrefs, lang: AppLanguage) {
+  return `${prefs.aiVoice}|${prefs.accent}|${lang}|${text}`;
 }
 
-function fetchAiAudio(text: string, prefs: VoicePrefs): Promise<string> {
-  const key = aiKey(text, prefs);
+function fetchAiAudio(text: string, prefs: VoicePrefs, lang: AppLanguage): Promise<AiAudio> {
+  const key = aiKey(text, prefs, lang);
   let pending = aiAudioCache.get(key);
   if (!pending) {
     pending = (async () => {
       const res = await fetch("/api/v1/ai/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, voice: prefs.aiVoice, accent: prefs.accent }),
+        body: JSON.stringify({ text, voice: prefs.aiVoice, accent: prefs.accent, language: lang }),
       });
       if (!res.ok) {
         const msg = await res.json().catch(() => ({}));
         throw new Error(msg.error || `Voice service returned ${res.status}`);
       }
-      return URL.createObjectURL(await res.blob());
+      const cloned = res.headers.get("x-traytrack-voice") === "cloned";
+      return { url: URL.createObjectURL(await res.blob()), cloned };
     })();
     aiAudioCache.set(key, pending);
     pending.catch(() => aiAudioCache.delete(key));
@@ -131,21 +137,27 @@ function fetchAiAudio(text: string, prefs: VoicePrefs): Promise<string> {
   return pending;
 }
 
-/** Warms the AI voice cache so the next line starts instantly. */
-export function prefetchNarration(text: string, clipId?: string) {
+/** Warms the voice cache so the next line starts instantly. */
+export function prefetchNarration(text: string, clipId?: string, lang: AppLanguage = DEFAULT_LANGUAGE) {
   const prefs = getVoicePrefs();
   if (prefs.mode === "browser") return;
   void (async () => {
     if (clipId && (await findOwnClip(clipId))) return;
-    if (prefs.mode === "own") return;
-    fetchAiAudio(text, prefs).catch(() => undefined);
+    fetchAiAudio(text, prefs, lang).catch(() => undefined);
   })();
 }
 
 // ---------- browser voice ----------
-function pickBrowserVoice(accent: VoiceAccentId): SpeechSynthesisVoice | null {
+function pickBrowserVoice(accent: VoiceAccentId, lang: AppLanguage): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en"));
+  const all = window.speechSynthesis.getVoices();
+  if (lang !== "en") {
+    const prefix = languageInfo(lang).bcp47.slice(0, 2);
+    const native = all.filter((v) => v.lang.toLowerCase().startsWith(prefix));
+    native.sort((a, b) => Number(/natural|neural|online|google/i.test(b.name)) - Number(/natural|neural|online|google/i.test(a.name)));
+    return native[0] ?? null;
+  }
+  const voices = all.filter((v) => v.lang.toLowerCase().startsWith("en"));
   if (voices.length === 0) return null;
   const langPref: Record<VoiceAccentId, string[]> = {
     indian: ["en-in"],
@@ -167,6 +179,8 @@ function pickBrowserVoice(accent: VoiceAccentId): SpeechSynthesisVoice | null {
 // ---------- narrator ----------
 export interface SpeakOptions {
   clipId?: string;
+  /** Language of the text (defaults to English) */
+  language?: AppLanguage;
   onStart?: (source: VoiceSource) => void;
   onEnd?: () => void;
 }
@@ -211,12 +225,14 @@ class Narrator {
   }
 
   private speakBrowser(text: string, gen: number, prefs: VoicePrefs, opts: SpeakOptions) {
+    const lang = opts.language ?? DEFAULT_LANGUAGE;
     return new Promise<VoiceSource | null>((resolve) => {
       if (gen !== this.generation || typeof window === "undefined" || !("speechSynthesis" in window)) {
         return resolve(null);
       }
       const u = new SpeechSynthesisUtterance(text);
-      const voice = pickBrowserVoice(prefs.accent);
+      const voice = pickBrowserVoice(prefs.accent, lang);
+      u.lang = languageInfo(lang).bcp47;
       if (voice) {
         u.voice = voice;
         u.lang = voice.lang;
@@ -257,9 +273,9 @@ class Narrator {
 
     if (prefs.mode === "auto" || prefs.mode === "ai" || prefs.mode === "own") {
       try {
-        const url = await fetchAiAudio(text, prefs);
+        const audio = await fetchAiAudio(text, prefs, opts.language ?? DEFAULT_LANGUAGE);
         if (gen !== this.generation) return null;
-        return await this.playUrl(url, gen, "ai", opts);
+        return await this.playUrl(audio.url, gen, audio.cloned ? "clone" : "ai", opts);
       } catch (err) {
         if (gen !== this.generation) return null;
         // Autoplay blocked: don't fall back to robotic voice, let the UI offer a play button.
@@ -279,6 +295,7 @@ export function getNarrator(): Narrator {
 
 export const VOICE_SOURCE_LABEL: Record<VoiceSource, string> = {
   own: "Your recorded voice",
+  clone: "Your cloned AI voice",
   ai: "AI human voice (Gemini)",
   browser: "Browser voice",
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePcmRate, pcm16ToWav, toPlayableWav } from "@/lib/voice/wav";
-import { personalizeSpeech, ROBOT_TOUR_STEPS, tourClipId } from "@/lib/tour-steps";
+import { FEATURE_COUNT, personalizeSpeech, ROBOT_TOUR_STEPS, stepText, tourClipId } from "@/lib/tour-steps";
 import { AI_VOICES, isAccentId, isAiVoiceId } from "@/lib/voice/voices";
 
 describe("Voice narration helpers", () => {
@@ -23,7 +23,7 @@ describe("Voice narration helpers", () => {
   });
 
   it("personalises tour lines with the user's first name and restaurant", () => {
-    const line = personalizeSpeech(ROBOT_TOUR_STEPS[0].speech, {
+    const line = personalizeSpeech(ROBOT_TOUR_STEPS[0].speech.en, {
       fullName: "Tejaswanth Kondaveti",
       restaurantName: "Spice Route",
     });
@@ -37,8 +37,22 @@ describe("Voice narration helpers", () => {
   });
 
   it("uses stable clip ids for recorded tour lines", () => {
-    expect(tourClipId("intro")).toBe("tour-intro");
-    expect(new Set(ROBOT_TOUR_STEPS.map((s) => tourClipId(s.id))).size).toBe(ROBOT_TOUR_STEPS.length);
+    expect(tourClipId("intro")).toBe("tour-en-intro");
+    expect(tourClipId("intro", "te")).toBe("tour-te-intro");
+    expect(new Set(ROBOT_TOUR_STEPS.map((s) => tourClipId(s.id, "hi"))).size).toBe(ROBOT_TOUR_STEPS.length);
+  });
+
+  it("speaks every tour step in English, Telugu and Hindi", () => {
+    for (const step of ROBOT_TOUR_STEPS) {
+      for (const lang of ["en", "te", "hi"] as const) {
+        const { title, speech } = stepText(step, lang, { fullName: "Teja", restaurantName: "Spice Route" });
+        expect(title.length).toBeGreaterThan(0);
+        expect(speech).not.toMatch(/\{(name|restaurant|count)\}/);
+      }
+    }
+    expect(stepText(ROBOT_TOUR_STEPS[1], "te", {}).speech).toMatch(/[ఀ-౿]/);
+    expect(stepText(ROBOT_TOUR_STEPS[1], "hi", {}).speech).toMatch(/[ऀ-ॿ]/);
+    expect(stepText(ROBOT_TOUR_STEPS[1], "en", {}).speech).toContain(String(FEATURE_COUNT));
   });
 
   it("validates voice and accent ids", () => {

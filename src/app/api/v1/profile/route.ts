@@ -8,6 +8,7 @@ const updateProfileSchema = z.object({
   phone: z.string().max(40).nullable().optional(),
   default_restaurant_id: z.string().uuid().nullable().optional(),
   tour_completed: z.boolean().optional(),
+  preferred_language: z.enum(["en", "te", "hi"]).optional(),
 });
 
 export async function GET() {
@@ -46,6 +47,7 @@ export async function GET() {
       profile: {
         ...(profile || { id: user.id, email: user.email, full_name: "" }),
         tour_completed: tourCompleted,
+        preferred_language: user.user_metadata?.preferred_language ?? null,
       },
       memberships: memberships || [],
     });
@@ -64,12 +66,14 @@ export async function PATCH(req: NextRequest) {
     if (error || !user) throw new ApiAuthError("Authentication required.", 401);
 
     const body = updateProfileSchema.parse(await req.json());
-    const { tour_completed, ...profileUpdates } = body;
+    const { tour_completed, preferred_language, ...profileUpdates } = body;
 
-    if (typeof tour_completed === "boolean") {
-      await supabase.auth.updateUser({
-        data: { traytrack_tour_completed: tour_completed },
-      });
+    // Tour progress and guide language live in auth metadata (no schema migration needed)
+    const metaUpdates: Record<string, unknown> = {};
+    if (typeof tour_completed === "boolean") metaUpdates.traytrack_tour_completed = tour_completed;
+    if (preferred_language) metaUpdates.preferred_language = preferred_language;
+    if (Object.keys(metaUpdates).length > 0) {
+      await supabase.auth.updateUser({ data: metaUpdates });
     }
 
     let updatedProfile: Record<string, unknown> | null = null;
@@ -113,6 +117,7 @@ export async function PATCH(req: NextRequest) {
       profile: {
         ...updatedProfile,
         tour_completed: effectiveTour,
+        preferred_language: preferred_language ?? user.user_metadata?.preferred_language ?? null,
       },
     });
   } catch (err) {

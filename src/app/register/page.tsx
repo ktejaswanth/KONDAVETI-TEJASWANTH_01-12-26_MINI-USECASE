@@ -8,6 +8,8 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LanguagePicker } from "@/components/ui/language-picker";
+import { getStoredLanguage, requestTourOnLogin, storeLanguage, type AppLanguage } from "@/lib/i18n/languages";
 import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
@@ -15,6 +17,7 @@ export default function RegisterPage() {
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [language, setLanguage] = React.useState<AppLanguage>(() => getStoredLanguage() ?? "en");
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [verificationSent, setVerificationSent] = React.useState(false);
@@ -37,11 +40,13 @@ export default function RegisterPage() {
         email,
         password,
         options: {
-          data: { full_name: fullName },
+          data: { full_name: fullName, preferred_language: language },
           emailRedirectTo,
         },
       });
       if (signUpErr) throw signUpErr;
+      storeLanguage(language);
+      requestTourOnLogin();
       if (data.session) {
         router.push("/");
         router.refresh();
@@ -182,6 +187,7 @@ export default function RegisterPage() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
+              <LanguagePicker value={language} onChange={setLanguage} />
               {error && <p className="text-xs text-red-400">{error}</p>}
               <Button type="submit" disabled={loading} className="w-full">
                 {loading ? "Creating account..." : "Create Account"}

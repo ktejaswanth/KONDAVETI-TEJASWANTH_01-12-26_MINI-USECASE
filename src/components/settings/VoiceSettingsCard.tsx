@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
-import { personalizeSpeech, ROBOT_TOUR_STEPS, tourClipId } from "@/lib/tour-steps";
+import { LanguagePicker } from "@/components/ui/language-picker";
+import { APP_LANGUAGES, type AppLanguage } from "@/lib/i18n/languages";
+import { personalizeSpeech, ROBOT_TOUR_STEPS, stepText, tourClipId } from "@/lib/tour-steps";
 import {
   deleteRecordedClip,
   getRecordedClip,
@@ -49,7 +51,11 @@ function usePrefs(): VoicePrefs {
 }
 
 export function VoiceSettingsCard() {
-  const { userProfile, activeRestaurant } = useRestaurant();
+  const { userProfile, activeRestaurant, language, setLanguage } = useRestaurant();
+  // Which language's tour lines to record (defaults to the app language)
+  const [recordLang, setRecordLang] = React.useState<AppLanguage | null>(null);
+  const recLang = recordLang ?? language;
+  const who = { fullName: userProfile?.full_name, restaurantName: activeRestaurant?.name };
   const prefs = usePrefs();
   const [recordedIds, setRecordedIds] = React.useState<string[]>([]);
   const [recordingId, setRecordingId] = React.useState<string | null>(null);
@@ -90,6 +96,7 @@ export function VoiceSettingsCard() {
     setMessage(null);
     const src = await narrator.speak(text, {
       clipId,
+      language: clipId ? recLang : language,
       onStart: (s) => setMessage(`Playing: ${VOICE_SOURCE_LABEL[s]}`),
       onEnd: () => setPreviewing(null),
     });
@@ -158,6 +165,13 @@ export function VoiceSettingsCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
+        <LanguagePicker
+          value={language}
+          onChange={(l) => void setLanguage(l)}
+          label="Tour & AI voice language"
+          hint="Tray gives the automatic tour in this language. Also saved to your profile for the next login."
+        />
+
         <div className="grid gap-3 md:grid-cols-3">
           <label className="text-xs text-slate-300">
             <span className="mb-1 block font-medium">Voice source</span>
@@ -216,24 +230,44 @@ export function VoiceSettingsCard() {
                 put the files in <code>public/voice/</code> to ship your voice to everyone.
               </p>
             </div>
-            <Badge variant={recordedIds.length === ROBOT_TOUR_STEPS.length ? "success" : "default"}>
-              {recordedIds.filter((id) => id.startsWith("tour-")).length}/{ROBOT_TOUR_STEPS.length} recorded
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Select
+                aria-label="Language to record"
+                value={recLang}
+                onChange={(e) => setRecordLang(e.target.value as AppLanguage)}
+                className="h-8 w-auto text-xs"
+              >
+                {APP_LANGUAGES.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.native}
+                  </option>
+                ))}
+              </Select>
+              {(() => {
+                const done = ROBOT_TOUR_STEPS.filter((st) => recordedIds.includes(tourClipId(st.id, recLang))).length;
+                return (
+                  <Badge variant={done === ROBOT_TOUR_STEPS.length ? "success" : "default"}>
+                    {done}/{ROBOT_TOUR_STEPS.length} recorded
+                  </Badge>
+                );
+              })()}
+            </div>
           </div>
 
           <ol className="divide-y divide-white/10 rounded-xl border border-white/10">
             {ROBOT_TOUR_STEPS.map((step) => {
-              const clipId = tourClipId(step.id);
+              const clipId = tourClipId(step.id, recLang);
+              const line = stepText(step, recLang, who);
               const has = recordedIds.includes(clipId);
               const isRec = recordingId === clipId;
               return (
                 <li key={step.id} className="flex flex-wrap items-start justify-between gap-3 p-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                      {step.stepNumber}. {step.title}
+                      {step.stepNumber}. {line.title}
                       {has && <Badge variant="success">Your voice</Badge>}
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{script(step.speech)}</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{line.speech}</p>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {isRec ? (
@@ -253,8 +287,8 @@ export function VoiceSettingsCard() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-label={`Play ${step.title}`}
-                      onClick={() => void preview(clipId, script(step.speech), clipId)}
+                      aria-label={`Play ${line.title}`}
+                      onClick={() => void preview(clipId, line.speech, clipId)}
                     >
                       {previewing === clipId ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                     </Button>

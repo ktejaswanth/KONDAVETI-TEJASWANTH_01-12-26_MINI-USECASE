@@ -8,7 +8,7 @@ import { MetricCard } from "@/components/layout/MetricCard";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/state-views";
-import { ROBOT_TOUR_STEPS } from "@/lib/tour-steps";
+import { FEATURE_COUNT, ROBOT_TOUR_STEPS } from "@/lib/tour-steps";
 
 // Mock fetch for RestaurantContext health/profile/restaurants in jsdom
 global.fetch = vi.fn(() =>
@@ -20,7 +20,7 @@ global.fetch = vi.fn(() =>
 );
 
 describe("TrayTrack Frontend Components & Pages", () => {
-  it("renders smart kitchen homepage with sidebar, tagline, 2D fallback stations, and 4 metric cards", () => {
+  it("renders smart kitchen homepage with sidebar, tagline, realistic kitchen, and 4 metric cards", () => {
     render(<HomePage />);
     expect(screen.getAllByText(/Tray/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Smarter Meals/i).length).toBeGreaterThan(0);
@@ -53,11 +53,15 @@ describe("TrayTrack Frontend Components & Pages", () => {
     expect(screen.getByText("+6%")).toBeInTheDocument();
   });
 
-  it("defines 8 guided robot tour steps covering all kitchen stations", () => {
-    expect(ROBOT_TOUR_STEPS).toHaveLength(8);
+  it("defines a full-website tour: intro, overview, 14 features and outro", () => {
+    expect(ROBOT_TOUR_STEPS).toHaveLength(17);
+    expect(FEATURE_COUNT).toBe(14);
     expect(ROBOT_TOUR_STEPS[0].id).toBe("intro");
-    expect(ROBOT_TOUR_STEPS[1].route).toBe("/inventory");
-    expect(ROBOT_TOUR_STEPS[7].opensAiPanel).toBe(true);
+    expect(ROBOT_TOUR_STEPS[1].kind).toBe("overview");
+    expect(ROBOT_TOUR_STEPS[2].route).toBe("/inventory");
+    expect(ROBOT_TOUR_STEPS.filter((s) => s.kind === "feature")).toHaveLength(14);
+    expect(ROBOT_TOUR_STEPS.some((s) => s.opensAiPanel)).toBe(true);
+    expect(ROBOT_TOUR_STEPS[16].kind).toBe("outro");
   });
 
   it("renders login form with email, password, and recovery link", () => {

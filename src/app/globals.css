@@ -56,3 +56,39 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(46, 204, 113, 0.55);
 }
+
+/* ---- TrayTrack AI robot animations ---- */
+@keyframes tt-float {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  50% { translate: 0 -3.5%; rotate: -1deg; }
+}
+@keyframes tt-walk {
+  0%, 100% { translate: 0 0; rotate: -4deg; }
+  50% { translate: 0 -6%; rotate: 4deg; }
+}
+@keyframes tt-talk {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.025; }
+}
+@keyframes tt-shadow {
+  0%, 100% { opacity: 0.7; scale: 1; }
+  50% { opacity: 0.45; scale: 0.85; }
+}
+@keyframes tt-holo {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+@keyframes tt-enter {
+  0% { opacity: 0; translate: -40px 30px; rotate: -12deg; }
+  60% { opacity: 1; translate: 6px -6px; rotate: 4deg; }
+  100% { opacity: 1; translate: 0 0; rotate: 0deg; }
+}
+.tt-robot { animation: tt-float 3.2s ease-in-out infinite; }
+.tt-robot-moving { animation: tt-walk 0.45s ease-in-out infinite; }
+.tt-robot-talking:not(.tt-robot-moving) { animation: tt-float 3.2s ease-in-out infinite, tt-talk 0.6s ease-in-out infinite; }
+.tt-shadow { animation: tt-shadow 3.2s ease-in-out infinite; }
+.tt-holo { animation: tt-holo 2.4s ease-in-out infinite; }
+.tt-enter { animation: tt-enter 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .tt-robot, .tt-robot-moving, .tt-robot-talking, .tt-shadow, .tt-holo, .tt-enter { animation: none !important; }
+}

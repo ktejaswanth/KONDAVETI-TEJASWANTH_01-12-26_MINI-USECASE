@@ -8,12 +8,15 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LanguagePicker } from "@/components/ui/language-picker";
+import { getStoredLanguage, requestTourOnLogin, storeLanguage, type AppLanguage } from "@/lib/i18n/languages";
 import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [language, setLanguage] = React.useState<AppLanguage | null>(() => getStoredLanguage());
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [needsVerification, setNeedsVerification] = React.useState(false);
@@ -49,6 +52,12 @@ export default function LoginPage() {
         password,
       });
       if (authErr) throw authErr;
+      requestTourOnLogin();
+      // Picked a guide language on this screen: save it to the account too
+      if (language) {
+        storeLanguage(language);
+        await supabase.auth.updateUser({ data: { preferred_language: language } }).catch(() => undefined);
+      }
       const requested =
         typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("next")
@@ -153,6 +162,11 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+            <LanguagePicker
+              value={language ?? "en"}
+              onChange={setLanguage}
+              hint="Tray will speak and give the tour in this language."
+            />
             {error && <p className="text-xs text-red-400">{error}</p>}
             {needsVerification && email && (
               <Button

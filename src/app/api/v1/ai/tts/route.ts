@@ -13,6 +13,7 @@ import {
   DEFAULT_AI_VOICE,
   VOICE_ACCENTS,
 } from "@/lib/voice/voices";
+import { APP_LANGUAGES, languageInfo, type AppLanguage } from "@/lib/i18n/languages";
 
 const ttsSchema = z.object({
   text: z.string().trim().min(1).max(1200),
@@ -20,10 +21,17 @@ const ttsSchema = z.object({
   accent: z
     .enum(VOICE_ACCENTS.map((a) => a.id) as [string, ...string[]])
     .default(DEFAULT_ACCENT),
+  language: z.enum(APP_LANGUAGES.map((l) => l.id) as [AppLanguage, ...AppLanguage[]]).default("en"),
 });
 
+interface CachedAudio {
+  audio: Buffer;
+  contentType: string;
+  cloned: boolean;
+}
+
 // Small in-process LRU so repeated tour lines don't re-bill the TTS model.
-const AUDIO_CACHE = new Map<string, Buffer>();
+const AUDIO_CACHE = new Map<string, CachedAudio>();
 const MAX_CACHE_ENTRIES = 80;
 
 function cacheGet(key: string) {
@@ -35,7 +43,7 @@ function cacheGet(key: string) {
   return hit;
 }
 
-function cacheSet(key: string, value: Buffer) {
+function cacheSet(key: string, value: CachedAudio) {
   AUDIO_CACHE.set(key, value);
   while (AUDIO_CACHE.size > MAX_CACHE_ENTRIES) {
     const oldest = AUDIO_CACHE.keys().next().value;
@@ -55,16 +63,53 @@ function ttsModels(): string[] {
   );
 }
 
-function wavResponse(audio: Buffer, cached: boolean) {
-  return new NextResponse(new Uint8Array(audio), {
+function audioResponse(entry: CachedAudio, cached: boolean) {
+  return new NextResponse(new Uint8Array(entry.audio), {
     status: 200,
     headers: {
-      "Content-Type": "audio/wav",
-      "Content-Length": String(audio.length),
+      "Content-Type": entry.contentType,
+      "Content-Length": String(entry.audio.length),
       "Cache-Control": "private, max-age=86400",
       "X-TrayTrack-TTS-Cache": cached ? "hit" : "miss",
+      "X-TrayTrack-Voice": entry.cloned ? "cloned" : "ai",
     },
   });
+}
+
+/**
+ * Optional cloned voice (the owner's own voice) via ElevenLabs.
+ * Enabled when ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID are set; ELEVENLABS_LANGUAGES
+ * (default "en,hi,te") limits which tour languages use it. Falls back to Gemini on any error.
+ */
+async function tryClonedVoice(text: string, language: AppLanguage): Promise<CachedAudio | null> {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  const voiceId = process.env.ELEVENLABS_VOICE_ID;
+  if (!apiKey || !voiceId) return null;
+  const langs = (process.env.ELEVENLABS_LANGUAGES || "en,hi,te").split(",").map((l) => l.trim());
+  if (!langs.includes(language)) return null;
+  try {
+    const res = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "xi-api-key": apiKey, Accept: "audio/mpeg" },
+        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({
+          text,
+          model_id: process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2",
+          language_code: language,
+        }),
+      }
+    );
+    if (!res.ok) {
+      console.warn("[TTS] Cloned voice unavailable:", res.status, (await res.text()).slice(0, 200));
+      return null;
+    }
+    return { audio: Buffer.from(await res.arrayBuffer()), contentType: "audio/mpeg", cloned: true };
+  } catch (err) {
+    console.warn("[TTS] Cloned voice failed:", err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 /**
@@ -83,11 +128,11 @@ export async function POST(req: NextRequest) {
 
     const accent = VOICE_ACCENTS.find((a) => a.id === body.accent) ?? VOICE_ACCENTS[0];
     const cacheKey = createHash("sha256")
-      .update(`${body.voice}|${accent.id}|${body.text}`)
+      .update(`${body.voice}|${accent.id}|${body.language}|${body.text}`)
       .digest("hex");
 
     const cached = cacheGet(cacheKey);
-    if (cached) return wavResponse(cached, true);
+    if (cached) return audioResponse(cached, true);
 
     // TTS is more expensive than chat, so it gets its own (generous) per-user bucket.
     const limit = await checkRateLimitDistributed({
@@ -104,12 +149,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const cloned = await tryClonedVoice(body.text, body.language);
+    if (cloned) {
+      cacheSet(cacheKey, cloned);
+      return audioResponse(cloned, false);
+    }
+
     const apiKey = getServerEnv().geminiApiKey;
     if (!apiKey) {
       throw new GeminiServiceError("GEMINI_API_KEY is not configured.", "UNCONFIGURED", 503);
     }
     const timeoutMs = Math.max(8000, getServerEnv().geminiTimeoutMs);
-    const prompt = `Read the following aloud ${accent.prompt}, like a friendly human kitchen manager talking to a colleague — relaxed pace, natural pauses, warm and conversational, not robotic:\n\n${body.text}`;
+    const style =
+      body.language === "en" ? accent.prompt : languageInfo(body.language).ttsInstruction;
+    const prompt = `Read the following aloud ${style}, like a friendly human kitchen manager talking to a colleague — relaxed pace, natural pauses, warm and conversational, not robotic:\n\n${body.text}`;
 
     let lastErr: unknown = null;
     for (const model of ttsModels()) {
@@ -143,9 +196,13 @@ export async function POST(req: NextRequest) {
         const data = part?.inlineData?.data;
         if (!data) throw new Error(`No audio returned by ${model}`);
 
-        const audio = toPlayableWav(data, part?.inlineData?.mimeType || "audio/L16;rate=24000");
-        cacheSet(cacheKey, audio);
-        return wavResponse(audio, false);
+        const entry: CachedAudio = {
+          audio: toPlayableWav(data, part?.inlineData?.mimeType || "audio/L16;rate=24000"),
+          contentType: "audio/wav",
+          cloned: false,
+        };
+        cacheSet(cacheKey, entry);
+        return audioResponse(entry, false);
       } catch (err) {
         lastErr = err;
       }

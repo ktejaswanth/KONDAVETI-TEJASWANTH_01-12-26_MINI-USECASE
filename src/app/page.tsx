@@ -19,7 +19,10 @@ import {
 import { Kitchen2DFallback } from "@/components/kitchen/Kitchen2DFallback";
 import type { KitchenLiveData } from "@/components/kitchen/KitchenScene";
 import { AIBriefingCard } from "@/components/ai/AIBriefingCard";
-import { ROBOT_TOUR_STEPS } from "@/lib/tour-steps";
+import { RealisticKitchen } from "@/components/kitchen/RealisticKitchen";
+import { ROBOT_TOUR_STEPS, stepText } from "@/lib/tour-steps";
+import { consumeTourOnLogin, TOUR_UI } from "@/lib/i18n/languages";
+import { useTourLive } from "@/lib/tour-live";
 import { formatCurrency, formatNumber } from "@/lib/utils";
 
 const KitchenScene = dynamic(
@@ -111,9 +114,14 @@ function KitchenHomeInner() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [manual2DMode, setManual2DMode] = React.useState<boolean | null>(null);
+  // "real" = photo-realistic kitchen with the animated robot guide (default); "3d" = interactive 3D scene
+  const [viewMode, setViewMode] = React.useState<"real" | "3d">("real");
+  const tourLive = useTourLive();
+  const language = ctx?.language ?? "en";
   const [metrics, setMetrics] = React.useState<HomeMetricsState>(EMPTY_METRICS);
   const [liveData, setLiveData] = React.useState<KitchenLiveData | null>(null);
   const autoStartedRef = React.useRef(false);
+  const justSignedInRef = React.useRef<boolean | null>(null);
 
   const reducedMotion = React.useSyncExternalStore(
     (onStoreChange) => {
@@ -142,15 +150,18 @@ function KitchenHomeInner() {
 
   const use2DMode = manual2DMode ?? auto2DMode;
 
-  // Auto-start guided robot tour once on user's very first visit
+  // Auto-start the guided voice tour on the first visit and after each sign-in
   React.useEffect(() => {
-    if (loadingCtx || tourCompleted || tourActive || autoStartedRef.current) return;
-    autoStartedRef.current = true;
+    if (loadingCtx || !isAuthenticated || tourActive || autoStartedRef.current) return;
+    // First visit ever, or the user just signed in: Tray gives the voice tour automatically
+    if (justSignedInRef.current === null) justSignedInRef.current = consumeTourOnLogin();
+    if (tourCompleted && !justSignedInRef.current) return;
     const timer = window.setTimeout(() => {
+      autoStartedRef.current = true;
       startTour?.(0);
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [loadingCtx, tourCompleted, tourActive, startTour]);
+  }, [loadingCtx, isAuthenticated, tourCompleted, tourActive, startTour]);
 
   // Load real kitchen metrics from existing backend endpoints
   React.useEffect(() => {
@@ -296,6 +307,15 @@ function KitchenHomeInner() {
     ? ROBOT_TOUR_STEPS[tourStepIndex] || ROBOT_TOUR_STEPS[0]
     : null;
 
+  const robotSpot = tourLive.spotOverride ?? (activeTourStep ? activeTourStep.spot : "station");
+  const greeting = TOUR_UI[language].greeting;
+  const bubbleText = activeTourStep
+    ? stepText(activeTourStep, language, {
+        fullName: ctx?.userProfile?.full_name,
+        restaurantName: activeRestaurant?.name,
+      }).title
+    : greeting;
+
   const handleNavigateRoute = React.useCallback(
     (route: string) => {
       router.push(route);
@@ -317,7 +337,17 @@ function KitchenHomeInner() {
       <main className="relative flex-1 min-w-0 h-full overflow-hidden">
         {/* 3D / 2D Interactive Kitchen Viewport */}
         <div className="absolute inset-0">
-          {use2DMode ? (
+          {viewMode === "real" ? (
+            <RealisticKitchen
+              spot={robotSpot}
+              bubbleText={bubbleText}
+              speaking={tourLive.speaking}
+              tourActive={tourActive}
+              highlightSpot={activeTourStep?.kind === "feature" ? activeTourStep.spot : null}
+              onNavigateRoute={handleNavigateRoute}
+              onOpenAssistant={handleOpenAssistant}
+            />
+          ) : use2DMode ? (
             <Kitchen2DFallback
               activeHighlightId={activeTourStep?.objectId || null}
               onNavigateRoute={handleNavigateRoute}
@@ -352,6 +382,26 @@ function KitchenHomeInner() {
             <TopBar
               onOpenMobileMenu={() => setMobileMenuOpen(true)}
               actions={
+                <div className="flex items-center gap-1.5">
+                {isAuthenticated && !tourActive && (
+                  <button
+                    type="button"
+                    onClick={() => startTour?.(0)}
+                    title="Tray walks you through every TrayTrack feature by voice"
+                    className="inline-flex h-9 items-center gap-1 rounded-full bg-[#2ecc71] px-3 text-[11px] font-semibold text-[#051a0d] hover:bg-[#3ee082] cursor-pointer"
+                  >
+                    ▶ {TOUR_UI[language].autoPlay}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setViewMode(viewMode === "real" ? "3d" : "real")}
+                  title="Switch between the realistic kitchen and the interactive 3D kitchen"
+                  className="inline-flex h-9 items-center rounded-full border border-[#2ecc71]/40 bg-[#0e1512]/80 px-3 text-[11px] font-medium text-[#86efac] backdrop-blur-md hover:text-white cursor-pointer"
+                >
+                  {viewMode === "real" ? "Interactive 3D" : "Realistic View"}
+                </button>
+                {viewMode === "3d" && (
                 <button
                   type="button"
                   onClick={() => setManual2DMode(!use2DMode)}
@@ -360,13 +410,15 @@ function KitchenHomeInner() {
                 >
                   {use2DMode ? "3D View" : "2D Fallback"}
                 </button>
+                )}
+                </div>
               }
             />
           </div>
         </div>
 
         {/* Hero Overlay (Top-Left, compact so it never blocks kitchen objects) */}
-        <div className="pointer-events-none absolute top-20 left-5 sm:left-7 z-10 max-w-xs">
+        <div className={`pointer-events-none absolute top-20 left-5 sm:left-7 z-10 max-w-xs ${viewMode === "real" ? "sr-only" : ""}`}>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]">
             Tray<span className="text-[#2ecc71]">Track</span>
           </h1>
