@@ -177,7 +177,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#e2e8f0] bg-white p-1">
+        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -186,10 +186,10 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
                 key={tab.id}
                 href={tab.href}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  "flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors",
                   active
-                    ? "bg-[#1e1b4b] text-white"
-                    : "text-slate-600 hover:bg-slate-100"
+                    ? "bg-[#2ecc71] text-[#051a0d] font-semibold"
+                    : "text-slate-300 hover:bg-white/[0.07] hover:text-white"
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -215,7 +215,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
       </div>
 
       {banner && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#1e1b4b]">
+        <div className="rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/12 p-3 text-xs text-[#86efac]">
           {banner}
         </div>
       )}
@@ -234,17 +234,17 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
           <CardContent className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#e2e8f0] text-slate-500">
+                <tr className="border-b border-white/10 text-slate-400">
                   <th className="py-2 pr-3">Dish</th>
                   <th className="py-2 pr-3">Selling Price</th>
                   <th className="py-2 pr-3">Cost / Serving</th>
                   <th className="py-2">Gross Margin</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e2e8f0]">
+              <tbody className="divide-y divide-white/10">
                 {menuItems.map((m) => (
                   <tr key={m.id}>
-                    <td className="py-2 pr-3 font-medium text-slate-900">{m.name}</td>
+                    <td className="py-2 pr-3 font-medium text-white">{m.name}</td>
                     <td className="py-2 pr-3 tabular-nums">
                       {formatCurrency(m.selling_price, activeRestaurant?.currency)}
                     </td>
@@ -268,35 +268,35 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
         <div className="grid gap-4 sm:grid-cols-3">
           <Card>
             <CardContent className="p-4">
-              <div className="text-xs text-slate-500">30-Day Waste Financial Loss</div>
-              <div className="mt-1 text-2xl font-bold text-red-700 tabular-nums">
+              <div className="text-xs text-slate-400">30-Day Waste Financial Loss</div>
+              <div className="mt-1 text-2xl font-bold text-red-400 tabular-nums">
                 {formatCurrency(analytics.kpis.financialLoss, activeRestaurant?.currency)}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500">
+              <div className="mt-1 text-[11px] text-slate-400">
                 Across {analytics.kpis.totalWasteKg} kg measured waste
               </div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
-              <div className="text-xs text-slate-500">Waste as % of Revenue</div>
-              <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="text-xs text-slate-400">Waste as % of Revenue</div>
+              <div className="mt-1 text-2xl font-bold text-white tabular-nums">
                 {analytics.kpis.totalRevenue > 0
                   ? `${((analytics.kpis.financialLoss / analytics.kpis.totalRevenue) * 100).toFixed(1)}%`
                   : "0%"}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500">
+              <div className="mt-1 text-[11px] text-slate-400">
                 Revenue: {formatCurrency(analytics.kpis.totalRevenue, activeRestaurant?.currency)}
               </div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
-              <div className="text-xs text-slate-500">Top Loss Dish (30d)</div>
-              <div className="mt-1 text-lg font-bold text-[#1e1b4b] truncate">
+              <div className="text-xs text-slate-400">Top Loss Dish (30d)</div>
+              <div className="mt-1 text-lg font-bold text-[#86efac] truncate">
                 {analytics.charts.mostWastedDishes[0]?.name || "None"}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500">
+              <div className="mt-1 text-[11px] text-slate-400">
                 {analytics.charts.mostWastedDishes[0]
                   ? formatCurrency(
                       analytics.charts.mostWastedDishes[0].cost,
@@ -341,31 +341,31 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
-                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#f8fafc] p-2.5 border border-[#e2e8f0] tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-white/[0.04] p-2.5 border border-white/10 tabular-nums">
                     <div>
-                      <div className="text-slate-500">Actual</div>
-                      <div className="font-semibold text-slate-900">
+                      <div className="text-slate-400">Actual</div>
+                      <div className="font-semibold text-white">
                         {a.actual_measurement} {a.unit}
                       </div>
                     </div>
                     <div>
-                      <div className="text-slate-500">Baseline</div>
-                      <div className="font-semibold text-slate-900">
+                      <div className="text-slate-400">Baseline</div>
+                      <div className="font-semibold text-white">
                         {a.expected_baseline} {a.unit}
                       </div>
                     </div>
                     <div>
-                      <div className="text-slate-500">Deviation</div>
-                      <div className="font-semibold text-red-700">+{a.deviation_pct}%</div>
+                      <div className="text-slate-400">Deviation</div>
+                      <div className="font-semibold text-red-400">+{a.deviation_pct}%</div>
                     </div>
                   </div>
-                  <p className="text-slate-700">{a.explanation}</p>
-                  <div className="rounded-lg bg-emerald-50/70 p-2.5 text-[#1e1b4b]">
+                  <p className="text-slate-300">{a.explanation}</p>
+                  <div className="rounded-xl border border-[#2ecc71]/25 bg-[#2ecc71]/10 p-2.5 text-[#86efac]">
                     <span className="font-semibold">Suggested investigation: </span>
                     {a.suggested_investigation}
                   </div>
                   {a.status === "open" && (
-                    <div className="flex items-center gap-2 pt-2 border-t border-[#e2e8f0]">
+                    <div className="flex items-center gap-2 pt-2 border-t border-white/10">
                       <Button
                         size="sm"
                         variant="outline"
@@ -417,15 +417,15 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2.5 text-xs">
-                <p className="text-slate-600">{rec.description}</p>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-[#1e1b4b]">
+                <p className="text-slate-300">{rec.description}</p>
+                <div className="rounded-xl border border-[#2ecc71]/30 bg-[#2ecc71]/10 p-2.5 text-[#86efac]">
                   <span className="font-semibold">Recommended action: </span>
                   {rec.recommendation}
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
                   <span>Impact: {rec.estimated_impact || "Scenario estimate"}</span>
                   {rec.estimated_financial_impact !== null && (
-                    <span className="font-semibold text-emerald-700">
+                    <span className="font-semibold text-[#2ecc71]">
                       {formatCurrency(rec.estimated_financial_impact, activeRestaurant?.currency)}
                     </span>
                   )}

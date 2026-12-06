@@ -87,36 +87,38 @@ export default function LoginPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#1e1b4b] bg-cover bg-center px-4 py-12"
+      className="relative flex min-h-screen items-center justify-center bg-[#080c0a] bg-cover bg-center px-4 py-12"
       style={{ backgroundImage: "url('/images/login-wallpaper.jpg')" }}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[#0f0d2e]/45 backdrop-blur-[2px]"
+        className="pointer-events-none absolute inset-0 bg-[#070b09]/80 backdrop-blur-[4px]"
         aria-hidden="true"
       />
-      <Card className="relative z-10 w-full max-w-md border-white/40 bg-white/95 backdrop-blur-md shadow-2xl">
+      <Card className="relative z-10 w-full max-w-md border-white/15 bg-[#0c1410]/90 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
         <CardHeader className="space-y-2 text-center items-center">
           <Link href="/" className="flex items-center gap-2">
             <BrandLogo className="h-9 w-9" />
-            <span className="text-lg font-bold text-[#1e1b4b]">TrayTrack</span>
+            <span className="text-lg font-bold text-white">
+              Tray<span className="text-[#2ecc71]">Track</span>
+            </span>
           </Link>
           <CardTitle className="text-xl">Sign in to your kitchen</CardTitle>
           <CardDescription>Smarter Meals. Less Waste.</CardDescription>
         </CardHeader>
         <CardContent>
           {!configured && (
-            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="mb-4 rounded-xl border border-amber-400/35 bg-amber-500/12 p-3 text-xs text-amber-200">
               Supabase is not configured. Copy <code>.env.example</code> to <code>.env.local</code> and add <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>.
             </div>
           )}
           {notice && (
-            <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+            <div className="mb-4 rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/12 p-3 text-xs text-[#86efac]">
               {notice}
             </div>
           )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-slate-300">
                 Work Email
               </label>
               <Input
@@ -129,10 +131,10 @@ export default function LoginPage() {
             </div>
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <label className="text-xs font-medium text-slate-700">Password</label>
+                <label className="text-xs font-medium text-slate-300">Password</label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-sky-600 hover:underline"
+                  className="text-xs text-[#2ecc71] hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -144,7 +146,7 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            {error && <p className="text-xs text-red-600">{error}</p>}
+            {error && <p className="text-xs text-red-400">{error}</p>}
             {needsVerification && email && (
               <Button
                 type="button"
@@ -162,9 +164,9 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
-          <p className="mt-5 text-center text-xs text-slate-500">
+          <p className="mt-5 text-center text-xs text-slate-400">
             New to TrayTrack?{" "}
-            <Link href="/register" className="font-medium text-[#1e1b4b] hover:underline">
+            <Link href="/register" className="font-medium text-[#2ecc71] hover:underline">
               Create restaurant account
             </Link>
           </p>

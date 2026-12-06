@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Building2, Plus, Save, Shield, Trash2, UserPlus, Users, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Building2, PlayCircle, Plus, Save, Shield, Trash2, UserPlus, Users, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +18,8 @@ interface TeamMember {
 }
 
 function SettingsContent() {
-  const { activeRestaurant, refreshContext } = useRestaurant();
+  const router = useRouter();
+  const { activeRestaurant, refreshContext, startTour } = useRestaurant();
   const [name, setName] = React.useState("");
   const [currency, setCurrency] = React.useState("USD");
   const [wasteTarget, setWasteTarget] = React.useState("150");
@@ -161,9 +163,20 @@ function SettingsContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            startTour(0);
+            router.push("/");
+          }}
+        >
+          <PlayCircle className="h-3.5 w-3.5 text-[#2ecc71]" />
+          Replay Guided Tour
+        </Button>
         <Button variant="outline" size="sm" onClick={() => setShowCreateRest(true)}>
-          <Building2 className="h-3.5 w-3.5 text-emerald-600" />
+          <Building2 className="h-3.5 w-3.5 text-[#2ecc71]" />
           Add Another Restaurant
         </Button>
       </div>
@@ -179,7 +192,7 @@ function SettingsContent() {
           <CardContent>
             <form onSubmit={handleSaveRestaurant} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Restaurant Name
                 </label>
                 <Input
@@ -191,7 +204,7 @@ function SettingsContent() {
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
                     Currency
                   </label>
                   <Select
@@ -206,7 +219,7 @@ function SettingsContent() {
                   </Select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
                     Waste Target (kg)
                   </label>
                   <Input
@@ -217,7 +230,7 @@ function SettingsContent() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
                     CO2e Factor
                   </label>
                   <Input
@@ -229,7 +242,7 @@ function SettingsContent() {
                   />
                 </div>
               </div>
-              {msg && <p className="text-xs text-emerald-700">{msg}</p>}
+              {msg && <p className="text-xs text-[#86efac]">{msg}</p>}
               {canManageAdmin && (
                 <Button type="submit" disabled={saving}>
                   <Save className="h-4 w-4" />
@@ -243,7 +256,7 @@ function SettingsContent() {
         <Card className="lg:col-span-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-emerald-600" />
+              <Shield className="h-4 w-4 text-[#2ecc71]" />
               Platform Integration Status
             </CardTitle>
             <CardDescription>Live server readiness without exposing credentials</CardDescription>
@@ -251,7 +264,7 @@ function SettingsContent() {
           <CardContent className="space-y-2.5 text-xs">
             {health ? (
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-lg border p-3 flex items-center justify-between">
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 flex items-center justify-between">
                   <span>Supabase Auth & DB</span>
                   <Badge
                     variant={
@@ -269,7 +282,7 @@ function SettingsContent() {
                         : "Unconfigured"}
                   </Badge>
                 </div>
-                <div className="rounded-lg border p-3 flex items-center justify-between">
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 flex items-center justify-between">
                   <span>Google Gemini API</span>
                   <Badge
                     variant={
@@ -287,11 +300,11 @@ function SettingsContent() {
                         : "Missing Key"}
                   </Badge>
                 </div>
-                <div className="rounded-lg border p-3 flex items-center justify-between">
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 flex items-center justify-between">
                   <span>Primary Gemini Model</span>
                   <Badge variant="outline">{String(health.geminiModel)}</Badge>
                 </div>
-                <div className="rounded-lg border p-3 flex items-center justify-between">
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 flex items-center justify-between">
                   <span>Python FastAPI ML</span>
                   <Badge
                     variant={
@@ -320,7 +333,7 @@ function SettingsContent() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-emerald-600" />
+            <Users className="h-4 w-4 text-[#2ecc71]" />
             Team Management
           </CardTitle>
           <CardDescription>
@@ -329,7 +342,7 @@ function SettingsContent() {
         </CardHeader>
         <CardContent className="space-y-4">
           {canManageAdmin && (
-            <form onSubmit={handleAddMember} className="flex flex-wrap gap-2 pb-3 border-b border-[#e2e8f0]">
+            <form onSubmit={handleAddMember} className="flex flex-wrap gap-2 pb-3 border-b border-white/10">
               <Input
                 type="email"
                 required
@@ -354,16 +367,16 @@ function SettingsContent() {
               </Button>
             </form>
           )}
-          {teamMsg && <p className="text-xs text-slate-700">{teamMsg}</p>}
+          {teamMsg && <p className="text-xs text-slate-300">{teamMsg}</p>}
 
-          <div className="divide-y divide-[#e2e8f0]">
+          <div className="divide-y divide-white/10">
             {members.map((m) => (
               <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <div>
-                  <div className="font-medium text-slate-900">
+                  <div className="font-medium text-white">
                     {m.profiles?.full_name || m.profiles?.email || "Team Member"}
                   </div>
-                  <div className="text-xs text-slate-500">{m.profiles?.email}</div>
+                  <div className="text-xs text-slate-400">{m.profiles?.email}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Select
@@ -383,7 +396,7 @@ function SettingsContent() {
                     <button
                       type="button"
                       onClick={() => handleRemoveMember(m.id)}
-                      className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                      className="rounded p-1 text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
                       title="Remove member"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -397,7 +410,7 @@ function SettingsContent() {
       </Card>
 
       {showCreateRest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-md">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Create Another Restaurant</CardTitle>

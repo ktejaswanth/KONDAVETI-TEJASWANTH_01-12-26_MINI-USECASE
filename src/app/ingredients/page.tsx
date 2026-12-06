@@ -163,7 +163,7 @@ function IngredientsContent() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="mb-1 block text-[11px] text-slate-500">Unit Cost</label>
+                <label className="mb-1 block text-[11px] text-slate-400">Unit Cost</label>
                 <Input
                   type="number"
                   step="0.01"
@@ -172,7 +172,7 @@ function IngredientsContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-slate-500">Safety Stock</label>
+                <label className="mb-1 block text-[11px] text-slate-400">Safety Stock</label>
                 <Input
                   type="number"
                   step="0.1"
@@ -181,7 +181,7 @@ function IngredientsContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-slate-500">Initial Qty</label>
+                <label className="mb-1 block text-[11px] text-slate-400">Initial Qty</label>
                 <Input
                   type="number"
                   step="0.1"
@@ -226,7 +226,7 @@ function IngredientsContent() {
             <CardContent className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
+                  <tr className="border-b border-white/10 text-xs text-slate-400">
                     <th className="py-2 pr-3">Name</th>
                     <th className="py-2 pr-3">Storage</th>
                     <th className="py-2 pr-3">Unit Cost</th>
@@ -235,10 +235,10 @@ function IngredientsContent() {
                     <th className="py-2"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e2e8f0]">
+                <tbody className="divide-y divide-white/10">
                   {filtered.map((ing) => (
                     <tr key={ing.id}>
-                      <td className="py-2.5 pr-3 font-medium text-slate-900">{ing.name}</td>
+                      <td className="py-2.5 pr-3 font-medium text-white">{ing.name}</td>
                       <td className="py-2.5 pr-3">
                         <Badge variant="secondary">{ing.storage_type}</Badge>
                       </td>
@@ -261,7 +261,7 @@ function IngredientsContent() {
                               setEditSafety(String(ing.safety_stock));
                               setEditStorage(ing.storage_type);
                             }}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
                             title="Edit ingredient"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -269,7 +269,7 @@ function IngredientsContent() {
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(ing)}
-                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                            className="rounded p-1 text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
                             title="Archive ingredient"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -286,7 +286,7 @@ function IngredientsContent() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-sm">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Edit {editing.name}</CardTitle>
@@ -297,7 +297,7 @@ function IngredientsContent() {
             <CardContent>
               <form onSubmit={handleSaveEdit} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Unit Cost</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">Unit Cost</label>
                   <Input
                     type="number"
                     step="0.01"
@@ -306,7 +306,7 @@ function IngredientsContent() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Safety Stock</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">Safety Stock</label>
                   <Input
                     type="number"
                     step="0.1"
@@ -315,7 +315,7 @@ function IngredientsContent() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Storage</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">Storage</label>
                   <Select value={editStorage} onChange={(e) => setEditStorage(e.target.value)}>
                     <option value="chilled">Chilled</option>
                     <option value="dry">Dry</option>
@@ -336,7 +336,7 @@ function IngredientsContent() {
       )}
 
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-sm">
             <CardHeader>
               <CardTitle>Archive Ingredient?</CardTitle>
