@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { MailCheck, RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,6 @@ import { getStoredLanguage, requestTourOnLogin, storeLanguage, type AppLanguage 
 import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -48,8 +46,7 @@ export default function RegisterPage() {
       storeLanguage(language);
       requestTourOnLogin();
       if (data.session) {
-        router.push("/");
-        router.refresh();
+        window.location.replace("/");
       } else {
         setVerificationSent(true);
       }

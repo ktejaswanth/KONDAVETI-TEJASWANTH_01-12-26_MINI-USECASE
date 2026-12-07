@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
@@ -17,7 +16,6 @@ const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL || "";
 const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [language, setLanguage] = React.useState<AppLanguage | null>(() => getStoredLanguage());
@@ -69,8 +67,10 @@ export default function LoginPage() {
       // Only allow same-site relative paths (blocks //evil.com open redirects)
       const safeNext =
         requested && requested.startsWith("/") && !requested.startsWith("//") ? requested : "/";
-      router.push(safeNext);
-      router.refresh();
+      // Full page load: the app re-reads the new session once, so it never looks signed-out
+      // after a successful sign-in (that made people sign in twice).
+      window.location.replace(safeNext);
+      return;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Sign in failed";
       setError(msg);

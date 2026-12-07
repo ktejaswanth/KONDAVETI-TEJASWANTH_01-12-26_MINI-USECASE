@@ -56,11 +56,25 @@ function ttsModels(): string[] {
   const configured = process.env.GEMINI_TTS_MODEL || "";
   return Array.from(
     new Set(
-      [configured, "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"].filter(
+      [
+        configured,
+        "gemini-3.8-flash-lite-tts",
+        "gemini-3.8-flash-tts",
+        "gemini-3.1-flash-tts-preview",
+        "gemini-2.5-flash-preview-tts",
+      ].filter(
         Boolean
       )
     )
   );
+}
+
+/**
+ * Gemini 3.8 TTS models speak every word they are given (they don't accept style
+ * instructions), so they get the plain text only. Older TTS models follow a style prompt.
+ */
+function acceptsStylePrompt(model: string) {
+  return !model.startsWith("gemini-3.8");
 }
 
 function audioResponse(entry: CachedAudio, cached: boolean) {
@@ -162,9 +176,10 @@ export async function POST(req: NextRequest) {
     const timeoutMs = Math.max(8000, getServerEnv().geminiTimeoutMs);
     const style =
       body.language === "en" ? accent.prompt : languageInfo(body.language).ttsInstruction;
-    const prompt = `Read the following aloud ${style}, like a friendly human kitchen manager talking to a colleague — relaxed pace, natural pauses, warm and conversational, not robotic:\n\n${body.text}`;
+    const styledPrompt = `Read the following aloud ${style}, like a friendly human kitchen manager talking to a colleague — relaxed pace, natural pauses, warm and conversational, not robotic:\n\n${body.text}`;
 
     let lastErr: unknown = null;
+    const failures: string[] = [];
     for (const model of ttsModels()) {
       try {
         // Direct REST call: the SDK's request mapping drops/renames speechConfig for TTS models.
@@ -175,7 +190,9 @@ export async function POST(req: NextRequest) {
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             signal: AbortSignal.timeout(timeoutMs),
             body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              contents: [
+                { role: "user", parts: [{ text: acceptsStylePrompt(model) ? styledPrompt : body.text }] },
+              ],
               generationConfig: {
                 responseModalities: ["AUDIO"],
                 speechConfig: {
@@ -205,12 +222,13 @@ export async function POST(req: NextRequest) {
         return audioResponse(entry, false);
       } catch (err) {
         lastErr = err;
+        failures.push(err instanceof Error ? err.message.slice(0, 120) : String(err));
       }
     }
 
     if (lastErr instanceof GeminiServiceError) throw lastErr;
     throw new GeminiServiceError(
-      `Voice generation unavailable: ${lastErr instanceof Error ? lastErr.message : "unknown error"}`,
+      `Voice generation unavailable: ${failures.join(" | ") || "unknown error"}`,
       "API_ERROR",
       502
     );

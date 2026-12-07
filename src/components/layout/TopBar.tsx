@@ -15,6 +15,7 @@ import {
   Settings,
   User,
 } from "lucide-react";
+import { resetTourSession } from "@/lib/i18n/languages";
 import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useRestaurant } from "./RestaurantContext";
@@ -60,7 +61,9 @@ export function TopBar({
       const supabase = createClient();
       await supabase.auth.signOut();
     }
-    router.push("/login");
+    resetTourSession();
+    // Full reload so no signed-in state (profile, restaurant, tour) survives in memory
+    window.location.replace("/login");
   }
 
   function handleReplayTour() {

@@ -104,6 +104,15 @@ export function invalidateOwnClip(clipId: string) {
 }
 
 // ---------- AI (Gemini) voice ----------
+class AiVoiceError extends Error {
+  constructor(
+    message: string,
+    public status: number
+  ) {
+    super(message);
+  }
+}
+
 interface AiAudio {
   url: string;
   cloned: boolean;
@@ -119,14 +128,16 @@ function fetchAiAudio(text: string, prefs: VoicePrefs, lang: AppLanguage): Promi
   let pending = aiAudioCache.get(key);
   if (!pending) {
     pending = (async () => {
-      const res = await fetch("/api/v1/ai/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, voice: prefs.aiVoice, accent: prefs.accent, language: lang }),
-      });
+      const request = () =>
+        fetch("/api/v1/ai/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice: prefs.aiVoice, accent: prefs.accent, language: lang }),
+        });
+      const res = await request();
       if (!res.ok) {
         const msg = await res.json().catch(() => ({}));
-        throw new Error(msg.error || `Voice service returned ${res.status}`);
+        throw new AiVoiceError(msg.error || `Voice service returned ${res.status}`, res.status);
       }
       const cloned = res.headers.get("x-traytrack-voice") === "cloned";
       return { url: URL.createObjectURL(await res.blob()), cloned };
@@ -137,10 +148,17 @@ function fetchAiAudio(text: string, prefs: VoicePrefs, lang: AppLanguage): Promi
   return pending;
 }
 
+// If the AI voice is out of quota / down, don't make every line wait for a failing call.
+const AI_COOLDOWN_MS = 60 * 1000;
+let aiUnavailableUntil = 0;
+function aiVoiceAvailable() {
+  return Date.now() >= aiUnavailableUntil;
+}
+
 /** Warms the voice cache so the next line starts instantly. */
 export function prefetchNarration(text: string, clipId?: string, lang: AppLanguage = DEFAULT_LANGUAGE) {
   const prefs = getVoicePrefs();
-  if (prefs.mode === "browser") return;
+  if (prefs.mode === "browser" || !aiVoiceAvailable()) return;
   void (async () => {
     if (clipId && (await findOwnClip(clipId))) return;
     fetchAiAudio(text, prefs, lang).catch(() => undefined);
@@ -271,15 +289,42 @@ class Narrator {
       }
     }
 
-    if (prefs.mode === "auto" || prefs.mode === "ai" || prefs.mode === "own") {
+    if ((prefs.mode === "auto" || prefs.mode === "ai" || prefs.mode === "own") && aiVoiceAvailable()) {
+      const lang = opts.language ?? DEFAULT_LANGUAGE;
+      // Request every chunk at once; play them in order as soon as each one is ready.
+      // One request per line: Gemini's free tier allows only a few voice requests per minute.
+      const pending = [fetchAiAudio(text, prefs, lang)];
+      pending.forEach((p) => p.catch(() => undefined));
+      let started = false;
+      let source: VoiceSource = "ai";
       try {
-        const audio = await fetchAiAudio(text, prefs, opts.language ?? DEFAULT_LANGUAGE);
-        if (gen !== this.generation) return null;
-        return await this.playUrl(audio.url, gen, audio.cloned ? "clone" : "ai", opts);
+        for (let i = 0; i < pending.length; i++) {
+          const audio = await pending[i];
+          if (gen !== this.generation) return null;
+          source = audio.cloned ? "clone" : "ai";
+          const isLast = i === pending.length - 1;
+          const played = await this.playUrl(audio.url, gen, source, {
+            onStart: (s) => {
+              if (!started) opts.onStart?.(s);
+              started = true;
+            },
+            onEnd: isLast ? opts.onEnd : undefined,
+          });
+          if (played === null) return null;
+        }
+        return source;
       } catch (err) {
         if (gen !== this.generation) return null;
         // Autoplay blocked: don't fall back to robotic voice, let the UI offer a play button.
         if (err instanceof DOMException && err.name === "NotAllowedError") return null;
+        if (!started && err instanceof AiVoiceError && [429, 502, 503].includes(err.status)) {
+          aiUnavailableUntil = Date.now() + AI_COOLDOWN_MS;
+        }
+        // Part of the line was already spoken by the AI voice: don't restart it in another voice
+        if (started) {
+          opts.onEnd?.();
+          return source;
+        }
       }
     }
 

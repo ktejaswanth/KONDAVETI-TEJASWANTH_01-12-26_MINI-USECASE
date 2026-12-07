@@ -2,12 +2,14 @@
 
 import * as React from "react";
 import { useRestaurantRealtime } from "@/lib/hooks/useRestaurantRealtime";
+import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
 import {
   DEFAULT_LANGUAGE,
   getStoredLanguage,
   isAppLanguage,
   storeLanguage,
   type AppLanguage,
+  TOUR_ACTIVE_SESSION_KEY,
 } from "@/lib/i18n/languages";
 
 export interface RestaurantSummary {
@@ -76,7 +78,6 @@ interface RestaurantContextValue {
 }
 
 const TOUR_STORAGE_KEY = "traytrack_tour_completed_v1";
-const TOUR_ACTIVE_SESSION_KEY = "traytrack_tour_active_step";
 
 const RestaurantContext = React.createContext<RestaurantContextValue | null>(null);
 
@@ -223,6 +224,25 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
       cancelled = true;
     };
   }, [loadRestaurantsAndProfile, loadHealth]);
+
+  // Keep the signed-in state in sync with Supabase (sign-in / sign-out in this or another tab)
+  const loadedUserIdRef = React.useRef<string | null | undefined>(undefined);
+  React.useEffect(() => {
+    loadedUserIdRef.current = isAuthenticated ? userProfile?.id ?? loadedUserIdRef.current : null;
+  }, [isAuthenticated, userProfile?.id]);
+  React.useEffect(() => {
+    if (!isSupabaseBrowserConfigured()) return;
+    const supabase = createClient();
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const userId = session?.user?.id ?? null;
+      if (event === "SIGNED_OUT" && loadedUserIdRef.current) {
+        void loadRestaurantsAndProfile();
+      } else if (event === "SIGNED_IN" && userId && userId !== loadedUserIdRef.current) {
+        void loadRestaurantsAndProfile();
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, [loadRestaurantsAndProfile]);
 
   // Restore active tour across route navigation (e.g., when tour opens /inventory then returns to /)
   React.useEffect(() => {

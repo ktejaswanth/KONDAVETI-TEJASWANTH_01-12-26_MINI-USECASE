@@ -110,9 +110,21 @@ export const TOUR_UI: Record<
 };
 
 const TOUR_ON_LOGIN_KEY = "traytrack_tour_on_login_v1";
+/** Step of a tour in progress, kept per browser tab so it survives page changes. */
+export const TOUR_ACTIVE_SESSION_KEY = "traytrack_tour_active_step";
+
+/** Forget any half-finished tour (on sign-in / sign-out) so a new login starts at step 1. */
+export function resetTourSession() {
+  try {
+    window.sessionStorage.removeItem(TOUR_ACTIVE_SESSION_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 /** Ask the home page to start the guided voice tour right after this sign-in. */
 export function requestTourOnLogin() {
+  resetTourSession();
   try {
     window.sessionStorage.setItem(TOUR_ON_LOGIN_KEY, "1");
   } catch {
