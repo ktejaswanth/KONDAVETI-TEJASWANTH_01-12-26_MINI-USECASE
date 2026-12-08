@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDataChangedRefresh } from "@/lib/hooks/useRestaurantRealtime";
 import {
   Area,
   AreaChart,
@@ -97,6 +98,8 @@ function ForecastingContent() {
       cancelled = true;
     };
   }, [loadData]);
+
+  useDataChangedRefresh(loadData);
 
   async function handleGenerate() {
     if (!activeRestaurant) return;

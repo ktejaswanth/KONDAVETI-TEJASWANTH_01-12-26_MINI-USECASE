@@ -7,6 +7,7 @@ sign-up / login, or in Settings). For every line it uses the most human voice av
    to record; recordings are saved in your browser), or drop audio files in this folder.
 2. **Your cloned AI voice** – if `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` are set (see `.env.example`),
    any line you have not recorded is spoken by an ElevenLabs voice clone made from your own samples.
+   English and Hindi use `eleven_multilingual_v2`; Telugu uses `eleven_v3` (v2 has no Telugu).
 3. **AI human voice** – Google Gemini text-to-speech (`/api/v1/ai/tts`) in the chosen language.
 4. **Browser voice** – offline fallback.
 
@@ -32,6 +33,20 @@ To ship your voice to every user, put one file per step and language in this fol
 | `tour-{lang}-sustainability` | 15. Sustainability |
 | `tour-{lang}-settings_team` | 16. Settings, Team & Alerts |
 | `tour-{lang}-outro` | 17. You're all set! |
+
+While a step enters its synthetic sample data, Tray speaks a second line explaining the data and
+the model. Its clip is `tour-{lang}-{step}-data`, for the steps `inventory`, `ingredients`, `menu`,
+`forecasting`, `prep_planner`, `waste_logging`, `ai_vision`, `dashboard` and `ai_insights`.
+
+## Train the cloned voice from your recordings
+
+1. Put 1–3 minutes of your speech in `voice-samples/` at the project root (any mix of mp3, m4a,
+   aac, wav, ogg; one speaker, quiet room). Speak some English **and** some Telugu so both sound
+   like you. This folder is git-ignored.
+2. Add `ELEVENLABS_API_KEY` to `.env.local` (a plan that includes voice cloning).
+3. Run `npm run voice:clone`. It uploads the samples, creates the clone and writes
+   `ELEVENLABS_VOICE_ID` into `.env.local`.
+4. Restart `npm run dev`. The tour badge shows "Your cloned AI voice" when it is used.
 
 The exact lines to read are shown next to each step in Settings → Voice & Narration, and the
 Download button there saves recordings with the right file names.

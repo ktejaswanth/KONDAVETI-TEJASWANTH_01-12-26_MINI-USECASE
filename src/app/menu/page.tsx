@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDataChangedRefresh } from "@/lib/hooks/useRestaurantRealtime";
 import { Pencil, Plus, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
@@ -109,6 +110,8 @@ function MenuContent() {
       cancelled = true;
     };
   }, [loadData]);
+
+  useDataChangedRefresh(loadData);
 
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault();

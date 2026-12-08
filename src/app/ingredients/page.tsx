@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDataChangedRefresh } from "@/lib/hooks/useRestaurantRealtime";
 import { Carrot, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
@@ -70,6 +71,8 @@ function IngredientsContent() {
       cancelled = true;
     };
   }, [loadData]);
+
+  useDataChangedRefresh(loadData);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
