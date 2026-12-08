@@ -65,10 +65,10 @@ function ToolResultCard({ tc }: { tc: ToolExecutionCard }) {
     .slice(0, 4);
 
   return (
-    <div className="rounded-lg border border-[#cbd5e1] bg-white p-2.5 text-[11px] space-y-2">
+    <div className="rounded-xl border border-white/10 bg-white/[0.04] p-2.5 text-[11px] space-y-2">
       <div className="flex items-center justify-between">
         <Badge variant="secondary" className="text-[10px]">
-          <Wrench className="h-3 w-3 text-emerald-700" />
+          <Wrench className="h-3 w-3 text-[#2ecc71]" />
           {tc.name}
         </Badge>
         <span className="text-[10px] text-slate-400">Authorized DB Data</span>
@@ -76,9 +76,9 @@ function ToolResultCard({ tc }: { tc: ToolExecutionCard }) {
       {scalarMetrics.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {scalarMetrics.map(([k, v]) => (
-            <div key={k} className="rounded bg-[#f8fafc] px-2 py-1 border border-[#e2e8f0]">
-              <div className="text-[10px] text-slate-500 truncate">{k}</div>
-              <div className="font-semibold text-slate-900 tabular-nums">{String(v)}</div>
+            <div key={k} className="rounded-lg bg-black/30 px-2 py-1 border border-white/10">
+              <div className="text-[10px] text-slate-400 truncate">{k}</div>
+              <div className="font-semibold text-white tabular-nums">{String(v)}</div>
             </div>
           ))}
         </div>
@@ -86,7 +86,7 @@ function ToolResultCard({ tc }: { tc: ToolExecutionCard }) {
       {topDishes && topDishes.length > 0 && (
         <div className="space-y-1">
           {topDishes.slice(0, 4).map((d, i) => (
-            <div key={i} className="flex items-center justify-between text-slate-700">
+            <div key={i} className="flex items-center justify-between text-slate-200">
               <span className="truncate pr-2">{d.dish}</span>
               <span className="font-semibold tabular-nums">{d.wasteKg} kg</span>
             </div>
@@ -251,7 +251,7 @@ function AssistantContent() {
   return (
     <div className="grid gap-5 lg:grid-cols-12 h-[calc(100vh-11rem)] min-h-[540px]">
       <Card className="lg:col-span-3 flex flex-col overflow-hidden">
-        <div className="p-3 border-b border-[#e2e8f0]">
+        <div className="p-3 border-b border-white/10">
           <Button onClick={startNewConversation} size="sm" className="w-full">
             <MessageSquarePlus className="h-4 w-4" />
             New Conversation
@@ -259,16 +259,16 @@ function AssistantContent() {
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {conversations.length === 0 ? (
-            <p className="p-3 text-xs text-slate-500">No conversations yet.</p>
+            <p className="p-3 text-xs text-slate-400">No conversations yet.</p>
           ) : (
             conversations.map((c) => (
               <div
                 key={c.id}
                 className={cn(
-                  "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs transition-colors",
+                  "flex items-center justify-between rounded-xl px-2.5 py-2 text-xs transition-colors",
                   activeConvId === c.id
-                    ? "bg-emerald-50 text-[#1e1b4b] font-medium"
-                    : "text-slate-700 hover:bg-slate-100"
+                    ? "bg-[#2ecc71]/15 text-[#86efac] font-medium border border-[#2ecc71]/35"
+                    : "text-slate-300 hover:bg-white/[0.06]"
                 )}
               >
                 <button
@@ -299,14 +299,14 @@ function AssistantContent() {
         <CardContent className="flex-1 overflow-y-auto p-5 space-y-4">
           {messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center space-y-5 py-8">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1e1b4b] text-emerald-300">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2ecc71]/35 bg-[#2ecc71]/15 text-[#2ecc71]">
                 <Bot className="h-6 w-6" />
               </div>
               <div className="max-w-md space-y-1">
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-white">
                   TrayTrack AI Restaurant Assistant
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-400">
                   Powered by Google Gemini with controlled, restaurant-scoped database tools. Ask about waste, costs, low stock, or forecasts.
                 </p>
               </div>
@@ -316,7 +316,7 @@ function AssistantContent() {
                     key={q}
                     type="button"
                     onClick={() => sendMessage(q)}
-                    className="rounded-full border border-[#cbd5e1] bg-white px-3 py-1.5 text-xs text-slate-700 hover:border-emerald-600 hover:text-[#1e1b4b] transition-colors cursor-pointer"
+                    className="rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs text-slate-200 hover:border-[#2ecc71]/60 hover:text-[#86efac] transition-colors cursor-pointer"
                   >
                     {q}
                   </button>
@@ -336,21 +336,21 @@ function AssistantContent() {
                   className={cn(
                     "max-w-3xl rounded-2xl px-4 py-3 text-sm leading-relaxed space-y-3",
                     m.role === "user"
-                      ? "bg-[#1e1b4b] text-white"
-                      : "border border-[#e2e8f0] bg-[#f8fafc] text-slate-900"
+                      ? "bg-[#2ecc71]/20 border border-[#2ecc71]/35 text-white"
+                      : "border border-white/10 bg-white/[0.04] text-slate-100"
                   )}
                 >
                   {m.content ? (
                     <div className="whitespace-pre-wrap">{m.content}</div>
                   ) : (
-                    <span className="inline-flex items-center gap-2 text-xs text-slate-500">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span className="inline-flex items-center gap-2 text-xs text-slate-400">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2ecc71]" />
                       Querying authorized restaurant data...
                     </span>
                   )}
 
                   {m.role === "assistant" && m.tool_calls && m.tool_calls.length > 0 && (
-                    <div className="pt-2 border-t border-[#e2e8f0] space-y-2">
+                    <div className="pt-2 border-t border-white/10 space-y-2">
                       {m.tool_calls.map((tc, idx) => (
                         <ToolResultCard key={idx} tc={tc} />
                       ))}
@@ -362,11 +362,11 @@ function AssistantContent() {
                   <button
                     type="button"
                     onClick={() => handleCopy(m.id, m.content)}
-                    className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-700 px-1 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200 px-1 cursor-pointer"
                   >
                     {copiedId === m.id ? (
                       <>
-                        <Check className="h-3 w-3 text-emerald-600" />
+                        <Check className="h-3 w-3 text-[#2ecc71]" />
                         Copied
                       </>
                     ) : (
@@ -383,7 +383,7 @@ function AssistantContent() {
         </CardContent>
 
         {error && (
-          <div className="mx-4 mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <div className="mx-4 mb-2 rounded-xl border border-red-500/35 bg-red-950/35 px-3 py-2 text-xs text-red-200">
             {error}
           </div>
         )}
@@ -393,7 +393,7 @@ function AssistantContent() {
             e.preventDefault();
             sendMessage(input);
           }}
-          className="border-t border-[#e2e8f0] p-3 flex items-center gap-2 bg-white"
+          className="border-t border-white/10 p-3 flex items-center gap-2 bg-[#0a100d]/85"
         >
           <Input
             placeholder="Ask TrayTrack AI about your restaurant's waste, inventory, or forecasts..."

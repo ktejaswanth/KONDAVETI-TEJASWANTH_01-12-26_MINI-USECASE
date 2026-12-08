@@ -187,7 +187,7 @@ function ReportsContent() {
         <CardContent>
           <form onSubmit={handleGenerate} className="grid gap-3 sm:grid-cols-4 items-end">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Report Type</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Report Type</label>
               <Select value={reportType} onChange={(e) => setReportType(e.target.value)}>
                 <option value="daily_waste">Daily Waste Report</option>
                 <option value="weekly_waste">Weekly Waste Report</option>
@@ -200,7 +200,7 @@ function ReportsContent() {
               </Select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Period Start</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Period Start</label>
               <Input
                 type="date"
                 value={periodStart}
@@ -208,7 +208,7 @@ function ReportsContent() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Period End</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Period End</label>
               <Input
                 type="date"
                 value={periodEnd}
@@ -254,14 +254,14 @@ function ReportsContent() {
                   key={rep.id}
                   type="button"
                   onClick={() => setActiveReport(rep)}
-                  className={`w-full text-left rounded-lg border p-3 transition-colors cursor-pointer ${
+                  className={`w-full text-left rounded-xl border p-3 transition-colors cursor-pointer ${
                     activeReport?.id === rep.id
-                      ? "border-[#1e1b4b] bg-emerald-50/50"
-                      : "border-[#e2e8f0] hover:bg-slate-50"
+                      ? "border-[#2ecc71]/55 bg-[#2ecc71]/12"
+                      : "border-white/10 bg-white/[0.03] hover:bg-white/[0.07]"
                   }`}
                 >
-                  <div className="text-xs font-semibold text-slate-900">{rep.title}</div>
-                  <div className="mt-1 text-[11px] text-slate-500">
+                  <div className="text-xs font-semibold text-white">{rep.title}</div>
+                  <div className="mt-1 text-[11px] text-slate-400">
                     {formatDateTime(rep.created_at)}
                   </div>
                 </button>
@@ -291,73 +291,73 @@ function ReportsContent() {
               </CardHeader>
               <CardContent className="space-y-5">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
-                    <div className="text-[11px] text-slate-500">Total Waste</div>
-                    <div className="text-lg font-bold tabular-nums">
+                  <div className="rounded-xl bg-white/[0.04] p-3 border border-white/10">
+                    <div className="text-[11px] text-slate-400">Total Waste</div>
+                    <div className="text-lg font-bold text-white tabular-nums">
                       {String(activeReport.metrics.totalWasteKg ?? 0)} kg
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
-                    <div className="text-[11px] text-slate-500">Waste Cost</div>
-                    <div className="text-lg font-bold text-red-700 tabular-nums">
+                  <div className="rounded-xl bg-white/[0.04] p-3 border border-white/10">
+                    <div className="text-[11px] text-slate-400">Waste Cost</div>
+                    <div className="text-lg font-bold text-red-400 tabular-nums">
                       {String(activeReport.metrics.totalWasteCost ?? 0)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
-                    <div className="text-[11px] text-slate-500">Meals Sold</div>
-                    <div className="text-lg font-bold tabular-nums">
+                  <div className="rounded-xl bg-white/[0.04] p-3 border border-white/10">
+                    <div className="text-[11px] text-slate-400">Meals Sold</div>
+                    <div className="text-lg font-bold text-white tabular-nums">
                       {String(activeReport.metrics.totalMealsSold ?? 0)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
-                    <div className="text-[11px] text-slate-500">Revenue</div>
-                    <div className="text-lg font-bold text-emerald-700 tabular-nums">
+                  <div className="rounded-xl bg-white/[0.04] p-3 border border-white/10">
+                    <div className="text-[11px] text-slate-400">Revenue</div>
+                    <div className="text-lg font-bold text-[#2ecc71] tabular-nums">
                       {String(activeReport.metrics.totalRevenue ?? 0)}
                     </div>
                   </div>
                 </div>
 
                 {categoryChartData.length > 0 && (
-                  <div className="rounded-xl border border-[#e2e8f0] bg-white p-4">
-                    <div className="mb-2 text-xs font-semibold text-[#1e1b4b]">
+                  <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                    <div className="mb-2 text-xs font-semibold text-[#86efac]">
                       Waste Breakdown by Category (kg)
                     </div>
                     <div className="h-52">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={categoryChartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                          <XAxis dataKey="category" tick={{ fontSize: 11, fill: "#64748b" }} />
-                          <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-                          <Tooltip />
-                          <Bar dataKey="wasteKg" name="Waste (kg)" fill="#1e1b4b" radius={[4, 4, 0, 0]} />
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
+                          <XAxis dataKey="category" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                          <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                          <Tooltip contentStyle={{ backgroundColor: "#0c1410", borderColor: "rgba(46,204,113,0.35)", color: "#f8fafc" }} />
+                          <Bar dataKey="wasteKg" name="Waste (kg)" fill="#2ecc71" radius={[4, 4, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
                   </div>
                 )}
 
-                <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 space-y-2">
-                  <div className="text-xs font-semibold text-[#1e1b4b]">
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2">
+                  <div className="text-xs font-semibold text-[#86efac]">
                     AI Executive Narrative
                   </div>
-                  <p className="text-xs leading-relaxed text-slate-700 whitespace-pre-line">
+                  <p className="text-xs leading-relaxed text-slate-300 whitespace-pre-line">
                     {activeReport.ai_summary}
                   </p>
                 </div>
 
                 {activeReport.recommendations?.length > 0 && (
                   <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-900">
+                    <div className="text-xs font-semibold text-white">
                       Recommended Next Actions
                     </div>
                     {activeReport.recommendations.map((rec, i) => (
                       <div
                         key={i}
-                        className="flex items-start justify-between gap-2 rounded-lg border border-[#e2e8f0] p-3 text-xs"
+                        className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs"
                       >
                         <div>
-                          <div className="font-semibold text-slate-900">{rec.title}</div>
-                          <p className="text-slate-600 mt-0.5">{rec.action}</p>
+                          <div className="font-semibold text-white">{rec.title}</div>
+                          <p className="text-slate-300 mt-0.5">{rec.action}</p>
                         </div>
                         <Badge variant="outline">{rec.priority}</Badge>
                       </div>

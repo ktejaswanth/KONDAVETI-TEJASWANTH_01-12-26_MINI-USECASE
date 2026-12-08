@@ -162,14 +162,14 @@ function DecisionCenterContent() {
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#1e1b4b]/20 bg-white">
+      <Card className="border-[#2ecc71]/30 bg-[#0e1913]/85">
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1e1b4b]">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <ShieldCheck className="h-4 w-4 text-[#2ecc71]" />
               Approval-Gated Operational Governance
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-300">
               TrayTrack never auto-modifies prices, recipes, or purchase orders. Every recommendation below requires explicit manager review and logs an immutable audit decision.
             </p>
           </div>
@@ -207,7 +207,7 @@ function DecisionCenterContent() {
 
             return (
               <div key={sec.key} className="space-y-3">
-                <h2 className="text-sm font-semibold text-[#1e1b4b]">{sec.label}</h2>
+                <h2 className="text-sm font-semibold text-[#86efac]">{sec.label}</h2>
                 <div className="grid gap-4 md:grid-cols-2">
                   {items.map((rec) => (
                     <Card key={rec.id}>
@@ -246,13 +246,13 @@ function DecisionCenterContent() {
                         </div>
                       </CardHeader>
                       <CardContent className="space-y-3 text-xs">
-                        <p className="text-slate-600">{rec.description}</p>
-                        <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
-                          <div className="font-semibold text-slate-900">Recommendation</div>
-                          <p className="mt-0.5 text-slate-700">{rec.recommendation}</p>
+                        <p className="text-slate-300">{rec.description}</p>
+                        <div className="rounded-xl bg-white/[0.04] p-3 border border-white/10">
+                          <div className="font-semibold text-white">Recommendation</div>
+                          <p className="mt-0.5 text-slate-300">{rec.recommendation}</p>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                           <span>
                             Confidence:{" "}
                             {rec.confidence !== null
@@ -270,7 +270,7 @@ function DecisionCenterContent() {
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#e2e8f0]">
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
                           <Button
                             size="sm"
                             variant="emerald"
@@ -333,7 +333,7 @@ function DecisionCenterContent() {
 
       {/* Confirm Approve / Reject Modal */}
       {confirmDecision && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-md">
             <CardHeader>
               <CardTitle>
@@ -343,7 +343,7 @@ function DecisionCenterContent() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Manager Audit Notes (optional)
                 </label>
                 <Textarea
@@ -379,7 +379,7 @@ function DecisionCenterContent() {
 
       {/* Evidence Modal */}
       {evidenceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-lg max-h-[85vh] overflow-y-auto">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
@@ -407,13 +407,13 @@ function DecisionCenterContent() {
         </CardHeader>
         <CardContent>
           {logs.length === 0 ? (
-            <p className="text-xs text-slate-500">No decisions recorded yet.</p>
+            <p className="text-xs text-slate-400">No decisions recorded yet.</p>
           ) : (
-            <div className="divide-y divide-[#e2e8f0]">
+            <div className="divide-y divide-white/10">
               {logs.map((log) => (
                 <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
                   <div>
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-white">
                       {log.ai_recommendations?.title || "Recommendation"}
                     </span>{" "}
                     —{" "}
@@ -421,10 +421,10 @@ function DecisionCenterContent() {
                       {log.action.replace("_", " ")}
                     </Badge>
                     {log.notes && (
-                      <span className="ml-2 text-slate-500">({log.notes})</span>
+                      <span className="ml-2 text-slate-400">({log.notes})</span>
                     )}
                   </div>
-                  <div className="text-slate-500">
+                  <div className="text-slate-400">
                     {log.profiles?.full_name || log.profiles?.email || "Manager"} •{" "}
                     {formatDateTime(log.created_at)}
                   </div>

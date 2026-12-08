@@ -57,21 +57,21 @@ export function DataTable<TData extends RowData>({
         />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-[#e2e8f0]">
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0a100d]/70">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr
                 key={headerGroup.id}
-                className="border-b border-[#e2e8f0] bg-[#f8fafc] text-xs font-medium text-slate-600"
+                className="border-b border-white/10 bg-white/[0.04] text-xs font-medium text-slate-300"
               >
                 {headerGroup.headers.map((header) => (
-                  <th key={header.id} className="px-4 py-2.5">
+                  <th key={header.id} className="px-4 py-3">
                     {header.isPlaceholder ? null : (
                       <button
                         type="button"
                         onClick={header.column.getToggleSortingHandler()}
-                        className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                        className="inline-flex items-center gap-1 hover:text-white cursor-pointer"
                       >
                         {flexRender(
                           header.column.columnDef.header,
@@ -87,21 +87,21 @@ export function DataTable<TData extends RowData>({
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-[#e2e8f0] bg-white">
+          <tbody className="divide-y divide-white/[0.07]">
             {table.getRowModel().rows.length === 0 ? (
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="px-4 py-8 text-center text-sm text-slate-500"
+                  className="px-4 py-8 text-center text-sm text-slate-400"
                 >
                   {emptyMessage}
                 </td>
               </tr>
             ) : (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="hover:bg-[#f9fbfa] transition-colors">
+                <tr key={row.id} className="hover:bg-white/[0.04] transition-colors">
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-4 py-2.5 text-slate-800">
+                    <td key={cell.id} className="px-4 py-2.5 text-slate-200">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

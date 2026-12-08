@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { ClientRootProvider } from "@/components/layout/ClientRootProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -17,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "TrayTrack — Smarter Meals. Less Waste.",
   description:
-    "AI-Powered Restaurant Intelligence & Food Waste Management Platform powered by Supabase PostgreSQL, Google Gemini, YOLO/OpenCV, and XGBoost.",
+    "Interactive 3D Smart Restaurant Kitchen & Food Waste Intelligence Platform powered by Supabase PostgreSQL, Google Gemini, YOLO/OpenCV, and XGBoost.",
 };
 
 export default function RootLayout({
@@ -26,9 +27,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-[#f5f7fa] text-slate-900 antialiased">
-        {children}
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
+      <body className="min-h-screen bg-[#090d0b] text-slate-100 antialiased selection:bg-[#2ecc71]/30 selection:text-white">
+        <ClientRootProvider>{children}</ClientRootProvider>
       </body>
     </html>
   );

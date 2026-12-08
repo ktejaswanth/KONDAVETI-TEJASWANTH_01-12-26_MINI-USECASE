@@ -105,8 +105,8 @@ function SustainabilityContent() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs text-slate-600">
-          Reporting Month: <span className="font-semibold text-slate-900">{data.currentMonth}</span>
+        <div className="text-xs text-slate-400">
+          Reporting Month: <span className="font-semibold text-white">{data.currentMonth}</span>
         </div>
         <Button size="sm" onClick={handleSaveSnapshot} disabled={saving}>
           <Camera className="h-3.5 w-3.5" />
@@ -115,7 +115,7 @@ function SustainabilityContent() {
       </div>
 
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#1e1b4b]">
+        <div className="rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/12 p-3 text-xs text-[#86efac]">
           {notice}
         </div>
       )}
@@ -124,13 +124,13 @@ function SustainabilityContent() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500">Measured Waste (Month)</span>
+              <span className="text-xs text-slate-400">Measured Waste (Month)</span>
               <Badge variant="outline">Directly Measured</Badge>
             </div>
-            <div className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+            <div className="mt-2 text-2xl font-bold text-white tabular-nums">
               {formatNumber(data.measuredWasteKg, 1)} kg
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">
+            <div className="mt-1 text-[11px] text-slate-400">
               Target ceiling: {data.monthlyTargetKg} kg
             </div>
           </CardContent>
@@ -139,13 +139,13 @@ function SustainabilityContent() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500">Food Saved vs Target</span>
+              <span className="text-xs text-slate-400">Food Saved vs Target</span>
               <Badge variant="success">Calculated</Badge>
             </div>
-            <div className="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">
+            <div className="mt-2 text-2xl font-bold text-[#2ecc71] tabular-nums">
               {formatNumber(data.estimatedImpact.foodSavedKg, 1)} kg
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">
+            <div className="mt-1 text-[11px] text-slate-400">
               {data.estimatedImpact.wasteReductionPct}% below monthly target
             </div>
           </CardContent>
@@ -154,13 +154,13 @@ function SustainabilityContent() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500">Est. CO2e Avoided</span>
+              <span className="text-xs text-slate-400">Est. CO2e Avoided</span>
               <Badge variant="secondary">Estimated</Badge>
             </div>
-            <div className="mt-2 text-2xl font-bold text-[#1e1b4b] tabular-nums">
+            <div className="mt-2 text-2xl font-bold text-[#4ade80] tabular-nums">
               {formatNumber(data.estimatedImpact.estimatedCo2eAvoidedKg, 1)} kg CO2e
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">
+            <div className="mt-1 text-[11px] text-slate-400">
               Factor: {data.conversionFactor.co2eKgPerKgWaste} kg CO2e / kg waste
             </div>
           </CardContent>
@@ -169,13 +169,13 @@ function SustainabilityContent() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500">Est. Water Saved</span>
+              <span className="text-xs text-slate-400">Est. Water Saved</span>
               <Badge variant="secondary">Estimated</Badge>
             </div>
-            <div className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+            <div className="mt-2 text-2xl font-bold text-sky-300 tabular-nums">
               {formatNumber(data.estimatedImpact.estimatedWaterSavedLiters, 0)} L
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">
+            <div className="mt-1 text-[11px] text-slate-400">
               Standardized 1,000 L / kg factor
             </div>
           </CardContent>
@@ -191,12 +191,12 @@ function SustainabilityContent() {
           <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.history}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="metric_month" tick={{ fontSize: 11, fill: "#64748b" }} />
-                <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
+                <XAxis dataKey="metric_month" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                <Tooltip contentStyle={{ backgroundColor: "#0c1410", borderColor: "rgba(46,204,113,0.35)", color: "#f8fafc" }} />
                 <Bar dataKey="total_waste_kg" name="Measured Waste (kg)" fill="#64748b" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="food_saved_kg" name="Food Saved (kg)" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="food_saved_kg" name="Food Saved (kg)" fill="#2ecc71" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -206,27 +206,27 @@ function SustainabilityContent() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Leaf className="h-4 w-4 text-emerald-600" />
+            <Leaf className="h-4 w-4 text-[#2ecc71]" />
             Environmental Conversion Factor Disclosure
           </CardTitle>
           <CardDescription>
             TrayTrack separates directly measured kitchen waste from estimated environmental impacts
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3 text-xs text-slate-600">
-          <div className="flex items-start gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3">
-            <Info className="h-4 w-4 text-[#1e1b4b] shrink-0 mt-0.5" />
+        <CardContent className="space-y-3 text-xs text-slate-300">
+          <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-3">
+            <Info className="h-4 w-4 text-[#2ecc71] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <div>
-                <span className="font-semibold text-slate-900">Source:</span>{" "}
+                <span className="font-semibold text-white">Source:</span>{" "}
                 {data.conversionFactor.source}
               </div>
               <div>
-                <span className="font-semibold text-slate-900">Configured factor:</span>{" "}
+                <span className="font-semibold text-white">Configured factor:</span>{" "}
                 {data.conversionFactor.co2eKgPerKgWaste} kg CO2e per kg food waste (updated{" "}
                 {formatDateShort(data.conversionFactor.updatedAt)})
               </div>
-              <p className="text-slate-500">
+              <p className="text-slate-400">
                 You can customize your restaurant&apos;s monthly waste reduction target and CO2e conversion factor in Settings.
               </p>
             </div>

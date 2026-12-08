@@ -44,31 +44,33 @@ export default function ResetPasswordPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#1e1b4b] bg-cover bg-center px-4 py-12"
+      className="relative flex min-h-screen items-center justify-center bg-[#080c0a] bg-cover bg-center px-4 py-12"
       style={{ backgroundImage: "url('/images/login-wallpaper.jpg')" }}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[#0f0d2e]/45 backdrop-blur-[2px]"
+        className="pointer-events-none absolute inset-0 bg-[#070b09]/80 backdrop-blur-[4px]"
         aria-hidden="true"
       />
-      <Card className="relative z-10 w-full max-w-md border-white/40 bg-white/95 backdrop-blur-md shadow-2xl">
+      <Card className="relative z-10 w-full max-w-md border-white/15 bg-[#0c1410]/90 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
         <CardHeader className="space-y-2 text-center items-center">
           <Link href="/" className="flex items-center gap-2">
             <BrandLogo className="h-9 w-9" />
-            <span className="text-lg font-bold text-[#1e1b4b]">TrayTrack</span>
+            <span className="text-lg font-bold text-white">
+              Tray<span className="text-[#2ecc71]">Track</span>
+            </span>
           </Link>
           <CardTitle className="text-xl">Set a new password</CardTitle>
           <CardDescription>Choose a strong password (minimum 8 characters)</CardDescription>
         </CardHeader>
         <CardContent>
           {done ? (
-            <p className="rounded-lg bg-emerald-50 p-3 text-center text-xs text-emerald-800">
+            <p className="rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/12 p-3 text-center text-xs text-[#86efac]">
               Password updated. Redirecting to dashboard...
             </p>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   New Password
                 </label>
                 <Input
@@ -80,7 +82,7 @@ export default function ResetPasswordPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Confirm Password
                 </label>
                 <Input
@@ -91,7 +93,7 @@ export default function ResetPasswordPage() {
                   onChange={(e) => setConfirm(e.target.value)}
                 />
               </div>
-              {error && <p className="text-xs text-red-600">{error}</p>}
+              {error && <p className="text-xs text-red-400">{error}</p>}
               <Button type="submit" disabled={loading} className="w-full">
                 {loading ? "Updating..." : "Update Password"}
               </Button>

@@ -2,57 +2,58 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import {
-  LayoutDashboard,
-  Trash2,
-  Camera,
-  UtensilsCrossed,
-  Carrot,
-  Boxes,
-  TrendingUp,
-  ClipboardCheck,
-  Sparkles,
-  ShieldCheck,
-  Bot,
-  FileBarChart2,
-  Leaf,
-  Settings,
-  Bell,
-  HelpCircle,
-  User,
-  LogOut,
-  Menu,
-  X,
-  Plus,
-  Building2,
-  Database,
-} from "lucide-react";
-import { BrandLogo } from "@/components/ui/brand-logo";
+import { Bot, Building2, Database, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { RestaurantProvider, useRestaurant } from "./RestaurantContext";
+import {
+  RestaurantProvider,
+  useOptionalRestaurant,
+  useRestaurant,
+} from "./RestaurantContext";
+import { Sidebar } from "./Sidebar";
+import { TopBar } from "./TopBar";
 
-const NAV_ITEMS = [
-  { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Waste Management", href: "/waste", icon: Trash2 },
-  { label: "AI Vision", href: "/ai-vision", icon: Camera },
-  { label: "Menu Management", href: "/menu", icon: UtensilsCrossed },
-  { label: "Ingredients", href: "/ingredients", icon: Carrot },
-  { label: "Inventory", href: "/inventory", icon: Boxes },
-  { label: "Demand Forecasting", href: "/forecasting", icon: TrendingUp },
-  { label: "Preparation Planner", href: "/preparation-planner", icon: ClipboardCheck },
-  { label: "AI Insights", href: "/ai-insights", icon: Sparkles },
-  { label: "AI Decision Center", href: "/ai-decision-center", icon: ShieldCheck },
-  { label: "AI Assistant", href: "/ai-assistant", icon: Bot },
-  { label: "Reports", href: "/reports", icon: FileBarChart2 },
-  { label: "Sustainability", href: "/sustainability", icon: Leaf },
-  { label: "Settings", href: "/settings", icon: Settings },
+const SUB_TABS: Array<{
+  matches: (p: string) => boolean;
+  links: Array<{ label: string; href: string }>;
+}> = [
+  {
+    matches: (p) =>
+      p.startsWith("/dashboard") ||
+      p.startsWith("/menu") ||
+      p.startsWith("/forecasting") ||
+      p.startsWith("/sustainability") ||
+      p.startsWith("/ai-insights"),
+    links: [
+      { label: "Operations Overview", href: "/dashboard" },
+      { label: "Menu & Recipes", href: "/menu" },
+      { label: "Demand Forecasting", href: "/forecasting" },
+      { label: "Sustainability", href: "/sustainability" },
+      { label: "AI Insights", href: "/ai-insights" },
+    ],
+  },
+  {
+    matches: (p) =>
+      p.startsWith("/inventory") ||
+      p.startsWith("/ingredients") ||
+      p.startsWith("/preparation-planner"),
+    links: [
+      { label: "Smart Inventory", href: "/inventory" },
+      { label: "Ingredients Catalog", href: "/ingredients" },
+      { label: "Preparation Planner", href: "/preparation-planner" },
+    ],
+  },
+  {
+    matches: (p) => p.startsWith("/reports") || p.startsWith("/waste"),
+    links: [
+      { label: "Reports & Exports", href: "/reports" },
+      { label: "Waste Logging & Ledger", href: "/waste" },
+    ],
+  },
 ];
 
 function CreateRestaurantOnboarding({
@@ -94,7 +95,7 @@ function CreateRestaurantOnboarding({
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-[#1e1b4b]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2ecc71]/15 text-[#2ecc71] border border-[#2ecc71]/25">
               <Building2 className="h-5 w-5" />
             </div>
             <div>
@@ -108,19 +109,19 @@ function CreateRestaurantOnboarding({
         <CardContent>
           <form onSubmit={handleCreate} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-slate-300">
                 Restaurant Name
               </label>
               <Input
                 required
-                placeholder="e.g. Canopy Bistro Downtown"
+                placeholder="e.g. The Gourmet Hub"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Cuisine Type
                 </label>
                 <Input
@@ -129,7 +130,7 @@ function CreateRestaurantOnboarding({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Currency
                 </label>
                 <Select
@@ -144,7 +145,7 @@ function CreateRestaurantOnboarding({
               </div>
             </div>
             {(err || contextError) && (
-              <p className="text-xs text-red-600">{err || contextError}</p>
+              <p className="text-xs text-red-400">{err || contextError}</p>
             )}
             <Button type="submit" disabled={submitting} className="w-full">
               <Plus className="h-4 w-4" />
@@ -168,29 +169,19 @@ function ShellInner({
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
-  const router = useRouter();
+  const pathname = usePathname() || "/";
   const {
     restaurants,
     activeRestaurant,
-    setActiveRestaurantId,
     loading,
     error: contextError,
-    unreadNotifications,
     refreshContext,
+    openAiPanel,
   } = useRestaurant();
 
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [seeding, setSeeding] = React.useState(false);
   const [seedMessage, setSeedMessage] = React.useState<string | null>(null);
-
-  async function handleSignOut() {
-    if (isSupabaseBrowserConfigured()) {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    }
-    router.push("/login");
-  }
 
   async function handleSeedSampleData() {
     if (!activeRestaurant) return;
@@ -215,171 +206,46 @@ function ShellInner({
     }
   }
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col bg-white border-r border-[#e2e8f0]">
-      <div className="flex items-center gap-2.5 px-4 py-4 border-b border-[#e2e8f0]">
-        <BrandLogo className="h-8 w-8 shrink-0" />
-        <div className="min-w-0">
-          <div className="text-sm font-bold tracking-tight text-[#1e1b4b]">
-            TrayTrack
-          </div>
-          <div className="text-[11px] text-slate-500 truncate">
-            Smarter Meals. Less Waste.
-          </div>
-        </div>
-      </div>
-
-      {restaurants.length > 0 && (
-        <div className="px-3 py-3 border-b border-[#e2e8f0]">
-          <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Active Restaurant
-          </label>
-          <Select
-            value={activeRestaurant?.id || ""}
-            onChange={(e) => setActiveRestaurantId(e.target.value)}
-            className="h-8 text-xs font-medium"
-          >
-            {restaurants.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
-          {activeRestaurant && (
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
-              <span className="capitalize">Role: {activeRestaurant.memberRole.replace("_", " ")}</span>
-              <span>{activeRestaurant.currency}</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-0.5">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active =
-            pathname === item.href ||
-            (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors",
-                active
-                  ? "bg-[#1e1b4b] text-white"
-                  : "text-slate-600 hover:bg-[#eef2ff] hover:text-[#1e1b4b]"
-              )}
-            >
-              <Icon
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  active ? "text-sky-300" : "text-slate-400"
-                )}
-              />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="border-t border-[#e2e8f0] p-2.5 space-y-1">
-        <Link
-          href="/notifications"
-          onClick={() => setMobileOpen(false)}
-          className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#eef2ff]"
-        >
-          <span className="flex items-center gap-2">
-            <Bell className="h-3.5 w-3.5 text-slate-400" />
-            Notifications
-          </span>
-          {unreadNotifications > 0 && (
-            <Badge variant="danger" className="px-1.5 py-0 text-[10px]">
-              {unreadNotifications}
-            </Badge>
-          )}
-        </Link>
-        <Link
-          href="/profile"
-          onClick={() => setMobileOpen(false)}
-          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#eef2ff]"
-        >
-          <User className="h-3.5 w-3.5 text-slate-400" />
-          Profile
-        </Link>
-        <Link
-          href="/help"
-          onClick={() => setMobileOpen(false)}
-          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-[#eef2ff]"
-        >
-          <HelpCircle className="h-3.5 w-3.5 text-slate-400" />
-          Help & Docs
-        </Link>
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-red-50 hover:text-red-700 cursor-pointer"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          Sign out
-        </button>
-      </div>
-    </div>
-  );
+  const activeSubGroup = SUB_TABS.find((g) => g.matches(pathname));
 
   return (
-    <div className="flex min-h-screen bg-[#f5f7fa]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen">
-        {sidebarContent}
-      </aside>
+    <div
+      className="flex min-h-screen text-slate-100"
+      style={{
+        background:
+          "radial-gradient(circle at 18% 0%, rgba(46, 204, 113, 0.08), transparent 42%), radial-gradient(circle at 82% 10%, rgba(245, 158, 11, 0.07), transparent 42%), #090d0b",
+      }}
+    >
+      <Sidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-900/40"
-            onClick={() => setMobileOpen(false)}
-          />
-          <div className="relative z-10 w-64 max-w-[80vw] h-full">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              className="absolute right-2 top-3 rounded-md p-1 text-slate-500 hover:bg-slate-100"
-              aria-label="Close navigation"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            {sidebarContent}
-          </div>
-        </div>
-      )}
-
-      {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 border-b border-[#e2e8f0] bg-white/95 backdrop-blur-xs px-4 sm:px-6 py-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+        <div className="sticky top-0 z-30 border-b border-white/10 bg-[#090d0b]/80 backdrop-blur-xl px-4 sm:px-6 py-3.5 space-y-3">
+          <TopBar
+            showBackToKitchen
+            onOpenMobileMenu={() => setMobileOpen(true)}
+            actions={
               <button
                 type="button"
-                onClick={() => setMobileOpen(true)}
-                className="lg:hidden rounded-lg border border-[#e2e8f0] p-2 text-slate-700 hover:bg-slate-50"
-                aria-label="Open menu"
+                onClick={() => openAiPanel("chat")}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#2ecc71]/40 bg-[#0f2419]/85 px-3.5 text-xs font-semibold text-[#86efac] hover:bg-[#173626] hover:text-white cursor-pointer"
               >
-                <Menu className="h-4 w-4" />
+                <Bot className="h-3.5 w-3.5 text-[#2ecc71]" />
+                AI Station
               </button>
-              <div className="min-w-0">
-                <h1 className="text-lg font-semibold tracking-tight text-slate-900 truncate">
-                  {title}
-                </h1>
-                {subtitle && (
-                  <p className="text-xs text-slate-500 truncate">{subtitle}</p>
-                )}
-              </div>
+            }
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold tracking-tight text-white truncate">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="text-xs text-slate-400 truncate">{subtitle}</p>
+              )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {activeRestaurant &&
                 ["owner", "manager"].includes(activeRestaurant.memberRole) && (
                   <Button
@@ -389,25 +255,49 @@ function ShellInner({
                     disabled={seeding}
                     title="Populate starter 28-day records into PostgreSQL for ML evaluation"
                   >
-                    <Database className="h-3.5 w-3.5 text-sky-600" />
+                    <Database className="h-3.5 w-3.5 text-[#2ecc71]" />
                     {seeding ? "Loading..." : "Load Starter Data"}
                   </Button>
                 )}
               {actions}
             </div>
           </div>
+
+          {activeSubGroup && (
+            <nav aria-label="Module sub-navigation" className="flex flex-wrap gap-1.5 pt-0.5">
+              {activeSubGroup.links.map((link) => {
+                const isCurrent =
+                  pathname === link.href || pathname.startsWith(link.href + "/");
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-medium transition-all border",
+                      isCurrent
+                        ? "border-[#2ecc71]/50 bg-[#2ecc71]/18 text-[#86efac]"
+                        : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:bg-white/[0.07]"
+                    )}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+
           {seedMessage && (
-            <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs text-[#1e1b4b]">
+            <div className="rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/10 px-3 py-1.5 text-xs text-[#86efac]">
               {seedMessage}
             </div>
           )}
-        </header>
+        </div>
 
         <main className="flex-1 p-4 sm:p-6">
           <motion.div
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.22 }}
             className="mx-auto max-w-7xl space-y-6"
           >
             {!loading && restaurants.length === 0 ? (
@@ -436,6 +326,14 @@ export function AppShell({
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const existing = useOptionalRestaurant();
+  if (existing) {
+    return (
+      <ShellInner title={title} subtitle={subtitle} actions={actions}>
+        {children}
+      </ShellInner>
+    );
+  }
   return (
     <RestaurantProvider>
       <ShellInner title={title} subtitle={subtitle} actions={actions}>

@@ -110,7 +110,7 @@ function NotificationsContent() {
             description="Low-stock warnings, anomaly alerts, and completed AI jobs appear here in real time."
           />
         ) : (
-          <div className="divide-y divide-[#e2e8f0]">
+          <div className="divide-y divide-white/10">
             {items.map((n) => (
               <div
                 key={n.id}
@@ -120,7 +120,7 @@ function NotificationsContent() {
               >
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-slate-900">{n.title}</span>
+                    <span className="text-sm font-medium text-white">{n.title}</span>
                     <Badge
                       variant={
                         n.severity === "critical"
@@ -133,14 +133,14 @@ function NotificationsContent() {
                       {n.severity}
                     </Badge>
                   </div>
-                  <p className="text-xs text-slate-600">{n.message}</p>
+                  <p className="text-xs text-slate-300">{n.message}</p>
                 </div>
-                <div className="flex items-center gap-3 text-xs text-slate-500">
+                <div className="flex items-center gap-3 text-xs text-slate-400">
                   <span>{formatDateTime(n.created_at)}</span>
                   {n.action_url && (
                     <Link
                       href={n.action_url}
-                      className="text-emerald-700 font-medium hover:underline"
+                      className="text-[#2ecc71] font-medium hover:underline"
                     >
                       View
                     </Link>

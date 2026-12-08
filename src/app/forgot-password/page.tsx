@@ -38,14 +38,14 @@ export default function ForgotPasswordPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#1e1b4b] bg-cover bg-center px-4 py-12"
+      className="relative flex min-h-screen items-center justify-center bg-[#080c0a] bg-cover bg-center px-4 py-12"
       style={{ backgroundImage: "url('/images/login-wallpaper.jpg')" }}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[#0f0d2e]/45 backdrop-blur-[2px]"
+        className="pointer-events-none absolute inset-0 bg-[#070b09]/80 backdrop-blur-[4px]"
         aria-hidden="true"
       />
-      <Card className="relative z-10 w-full max-w-md border-white/40 bg-white/95 backdrop-blur-md shadow-2xl">
+      <Card className="relative z-10 w-full max-w-md border-white/15 bg-[#0c1410]/90 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
         <CardHeader className="space-y-2 text-center items-center">
           <BrandLogo className="h-9 w-9" />
           <CardTitle className="text-xl">Reset your password</CardTitle>
@@ -56,7 +56,7 @@ export default function ForgotPasswordPage() {
         <CardContent>
           {sent ? (
             <div className="space-y-4 text-center">
-              <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
+              <p className="rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/12 p-3 text-xs text-[#86efac]">
                 If an account exists for {email}, a recovery link has been sent.
               </p>
               <Link href="/login">
@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Email address
                 </label>
                 <Input
@@ -78,12 +78,12 @@ export default function ForgotPasswordPage() {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
-              {error && <p className="text-xs text-red-600">{error}</p>}
+              {error && <p className="text-xs text-red-400">{error}</p>}
               <Button type="submit" disabled={loading} className="w-full">
                 {loading ? "Sending..." : "Send Recovery Link"}
               </Button>
               <div className="text-center">
-                <Link href="/login" className="text-xs text-slate-500 hover:text-[#1e1b4b]">
+                <Link href="/login" className="text-xs text-slate-400 hover:text-[#2ecc71]">
                   Back to Sign in
                 </Link>
               </div>
