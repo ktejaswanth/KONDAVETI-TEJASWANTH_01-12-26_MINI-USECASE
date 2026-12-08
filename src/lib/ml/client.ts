@@ -1,4 +1,5 @@
 import { getServerEnv } from "@/lib/env";
+import { detectAnomaliesBuiltin, forecastDemandBuiltin, optimizePrepBuiltin } from "./fallback";
 
 export class MLServiceError extends Error {
   status: number;
@@ -8,14 +9,46 @@ export class MLServiceError extends Error {
   }
 }
 
+/**
+ * Whether the Python AI/ML service can be called at all. A localhost URL in a deployed
+ * build (e.g. AI_SERVICE_URL copied from .env.example to Vercel) can never be reached.
+ */
+export function mlServiceConfigured(): boolean {
+  const url = getServerEnv().aiServiceUrl.trim();
+  if (!url) return false;
+  const deployed = Boolean(process.env.VERCEL) || process.env.NODE_ENV === "production";
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|\/|$)/i.test(url);
+  return !(deployed && isLocal);
+}
+
+/**
+ * Runs the Python service when it is available; otherwise (not configured, unreachable,
+ * or a 5xx) uses the built-in TypeScript engine so the feature still works.
+ */
+async function withBuiltinFallback<T>(label: string, remote: () => Promise<T>, builtin: () => T): Promise<T> {
+  if (!mlServiceConfigured()) return builtin();
+  try {
+    return await remote();
+  } catch (err) {
+    if (err instanceof MLServiceError && err.status >= 500) {
+      console.warn(`[ml] ${label}: Python service unavailable, using built-in engine. ${err.message}`);
+      return builtin();
+    }
+    throw err;
+  }
+}
+
 async function callMlService<T>(
   path: string,
   init: RequestInit,
   timeoutMs = 25_000
 ): Promise<T> {
   const env = getServerEnv();
-  if (!env.aiServiceUrl) {
-    throw new MLServiceError("AI_SERVICE_URL is not configured.", 503);
+  if (!mlServiceConfigured()) {
+    throw new MLServiceError(
+      "Python AI/ML service is not connected (set AI_SERVICE_URL to the deployed services/ai-ml URL).",
+      503
+    );
   }
 
   const controller = new AbortController();
@@ -133,14 +166,19 @@ export async function runDemandForecastMl(payload: {
   meal_records: Array<Record<string, unknown>>;
   menu_items: Array<Record<string, unknown>>;
 }): Promise<ForecastMlResponse> {
-  return callMlService<ForecastMlResponse>(
-    "/api/v1/forecasting/train-predict",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    35_000
+  return withBuiltinFallback(
+    "forecast",
+    () =>
+      callMlService<ForecastMlResponse>(
+        "/api/v1/forecasting/train-predict",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+        35_000
+      ),
+    () => forecastDemandBuiltin(payload)
   );
 }
 
@@ -169,13 +207,15 @@ export async function runAnomalyDetectionMl(payload: {
   meal_records: Array<Record<string, unknown>>;
   stock_adjustments: Array<Record<string, unknown>>;
 }): Promise<{ count: number; anomalies: AnomalyMlEvent[] }> {
-  return callMlService<{ count: number; anomalies: AnomalyMlEvent[] }>(
-    "/api/v1/anomalies/detect",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }
+  return withBuiltinFallback(
+    "anomalies",
+    () =>
+      callMlService<{ count: number; anomalies: AnomalyMlEvent[] }>("/api/v1/anomalies/detect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    () => detectAnomaliesBuiltin(payload)
   );
 }
 
@@ -204,12 +244,14 @@ export async function runPrepOptimizationMl(payload: {
   inventory: Array<Record<string, unknown>>;
   waste_rates_by_item: Record<string, number>;
 }): Promise<PrepOptimizationMlResponse> {
-  return callMlService<PrepOptimizationMlResponse>(
-    "/api/v1/preparation/optimize",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }
+  return withBuiltinFallback(
+    "preparation",
+    () =>
+      callMlService<PrepOptimizationMlResponse>("/api/v1/preparation/optimize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    () => optimizePrepBuiltin(payload)
   );
 }
