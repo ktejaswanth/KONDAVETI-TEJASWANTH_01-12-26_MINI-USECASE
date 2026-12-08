@@ -162,6 +162,7 @@ function ForecastingContent() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Select
+            data-tour="forecast.horizon"
             value={String(horizonDays)}
             onChange={(e) => setHorizonDays(Number(e.target.value) as 7 | 14 | 30)}
             className="w-40"
@@ -170,7 +171,7 @@ function ForecastingContent() {
             <option value="14">Next 14 days</option>
             <option value="30">Next 30 days</option>
           </Select>
-          <Button onClick={handleGenerate} disabled={generating}>
+          <Button onClick={handleGenerate} disabled={generating} data-tour="forecast.submit">
             {generating ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />

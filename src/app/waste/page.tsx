@@ -299,7 +299,7 @@ function WasteContent() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3.5">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-300">Category</label>
-              <Select {...form.register("wasteCategory")}>
+              <Select data-tour="waste.category" {...form.register("wasteCategory")}>
                 <option value="plate_leftover">Plate Leftover</option>
                 <option value="prep_trim">Prep Trim</option>
                 <option value="overproduction">Overproduction</option>
@@ -313,7 +313,7 @@ function WasteContent() {
               <label className="mb-1 block text-xs font-medium text-slate-300">
                 Menu Item (optional)
               </label>
-              <Select {...form.register("menuItemId")}>
+              <Select data-tour="waste.dish" {...form.register("menuItemId")}>
                 <option value="">None / General</option>
                 {menuItems.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -345,6 +345,7 @@ function WasteContent() {
                 <Input
                   type="number"
                   step="0.01"
+                  data-tour="waste.kg"
                   {...form.register("quantityWastedKg", { valueAsNumber: true })}
                 />
                 {form.formState.errors.quantityWastedKg && (
@@ -361,6 +362,7 @@ function WasteContent() {
                   type="number"
                   step="0.01"
                   placeholder="Auto if ingredient"
+                  data-tour="waste.cost"
                   {...form.register("estimatedCost", {
                     setValueAs: (v) => (v === "" ? undefined : Number(v)),
                   })}
@@ -370,7 +372,7 @@ function WasteContent() {
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-300">Meal Period</label>
-              <Select {...form.register("mealPeriod")}>
+              <Select data-tour="waste.meal" {...form.register("mealPeriod")}>
                 <option value="breakfast">Breakfast</option>
                 <option value="lunch">Lunch</option>
                 <option value="dinner">Dinner</option>
@@ -383,11 +385,12 @@ function WasteContent() {
               <Textarea
                 rows={2}
                 placeholder="Context or station observation..."
+                data-tour="waste.notes"
                 {...form.register("reasonNotes")}
               />
             </div>
 
-            <Button type="submit" disabled={submitting} className="w-full">
+            <Button type="submit" disabled={submitting} className="w-full" data-tour="waste.submit">
               <Plus className="h-4 w-4" />
               {submitting ? "Saving..." : "Record Waste Entry"}
             </Button>

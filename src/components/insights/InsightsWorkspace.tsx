@@ -199,7 +199,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
           })}
         </div>
 
-        <Button onClick={handleRunAnalysis} disabled={generating}>
+        <Button onClick={handleRunAnalysis} disabled={generating} data-tour="insights.submit">
           {generating ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />

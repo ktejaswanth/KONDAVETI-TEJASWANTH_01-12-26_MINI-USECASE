@@ -213,6 +213,7 @@ function InventoryContent() {
                   Ingredient
                 </label>
                 <Select
+                  data-tour="inventory.ingredient"
                   value={ingredientId}
                   onChange={(e) => setIngredientId(e.target.value)}
                 >
@@ -233,6 +234,7 @@ function InventoryContent() {
                     step="0.01"
                     min="0"
                     required
+                    data-tour="inventory.newQuantity"
                     value={newQuantity}
                     onChange={(e) => setNewQuantity(e.target.value)}
                   />
@@ -241,7 +243,7 @@ function InventoryContent() {
                   <label className="mb-1 block text-xs font-medium text-slate-300">
                     Reason
                   </label>
-                  <Select value={reason} onChange={(e) => setReason(e.target.value)}>
+                  <Select data-tour="inventory.reason" value={reason} onChange={(e) => setReason(e.target.value)}>
                     <option value="received_stock">Received Stock</option>
                     <option value="recount">Physical Recount</option>
                     <option value="spoilage">Spoilage</option>
@@ -252,10 +254,11 @@ function InventoryContent() {
               </div>
               <Input
                 placeholder="Notes (invoice #, storage bin...)"
+                data-tour="inventory.notes"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
-              <Button type="submit" disabled={saving || rows.length === 0} className="w-full">
+              <Button type="submit" disabled={saving || rows.length === 0} className="w-full" data-tour="inventory.submit">
                 {saving ? "Updating..." : "Apply Stock Adjustment"}
               </Button>
             </form>
