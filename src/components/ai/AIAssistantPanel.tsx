@@ -81,7 +81,7 @@ export function AIAssistantPanel() {
 
   const [recommendations, setRecommendations] = React.useState<Array<{ id: string; title: string; category: string; priority: string; status: string; recommendation: string; estimated_impact: string }>>([]);
   const [anomalies, setAnomalies] = React.useState<Array<{ id: string; affected_entity_name: string; anomaly_category: string; severity: string; status: string; explanation: string; deviation_pct: number }>>([]);
-  const [forecasts, setForecasts] = React.useState<Array<{ id: string; horizon_days: number; model_name: string; ai_summary: string | null; insufficient_data: boolean; model_metrics?: Record<string, unknown> }>>([]);
+  const [forecasts, setForecasts] = React.useState<Array<{ id: string; horizon_days: number; model_name: string; ai_summary: string | null; insufficient_data: boolean; status?: string; model_metrics?: Record<string, unknown> }>>([]);
   const [inventoryRows, setInventoryRows] = React.useState<Array<{ id: string; quantity_on_hand: number; nearest_expiry_date: string | null; expiryDays: number | null; expiryRisk: string; ingredient: { id: string; name: string; unit: string; safety_stock: number }; prediction: { expectedUsage: number; suggestedReplenishment: number; daysRemaining: number | null; status: string } }>>([]);
   const [inventoryRiskSummary, setInventoryRiskSummary] = React.useState<string | null>(null);
   const [prepPlans, setPrepPlans] = React.useState<Array<{ id: string; plan_date: string; meal_period: string; status: string; optimization_notes: string | null; preparation_plan_items?: Array<{ id: string; predicted_demand_servings: number; recommended_prep_servings: number; menu_items?: { name: string } | null }> }>>([]);
@@ -692,8 +692,8 @@ export function AIAssistantPanel() {
                             <span className="font-semibold text-white">
                               {f.horizon_days}-Day Forecast ({f.model_name})
                             </span>
-                            <Badge variant={f.insufficient_data ? "warning" : "success"}>
-                              {f.insufficient_data ? "Low History" : "Ready"}
+                            <Badge variant={f.status === "failed" ? "danger" : f.insufficient_data ? "warning" : "success"}>
+                              {f.status === "failed" ? "Failed" : f.status === "processing" ? "Running" : f.insufficient_data ? "Low History" : "Ready"}
                             </Badge>
                           </div>
                           {f.ai_summary && <p className="text-slate-300 leading-relaxed">{f.ai_summary}</p>}
