@@ -2,8 +2,10 @@
 /* eslint-disable @next/next/no-img-element */
 
 import * as React from "react";
-import { Camera, CheckCircle2, Info, Loader2, Upload } from "lucide-react";
+import { Camera, CheckCircle2, Info, Loader2, Smartphone, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { CameraCapture } from "@/components/vision/CameraCapture";
+import { TOUR_VISION_EVENT, type TourVisionDetail } from "@/lib/tour-demo";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,8 @@ function AiVisionContent() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [dragActive, setDragActive] = React.useState(false);
+  const [cameraOpen, setCameraOpen] = React.useState(false);
+  const phoneCameraRef = React.useRef<HTMLInputElement>(null);
 
   // Staff manual verification form state
   const [verifiedWeightKg, setVerifiedWeightKg] = React.useState("0.45");
@@ -89,9 +93,29 @@ function AiVisionContent() {
   function handleFileSelect(file: File | null) {
     if (!file) return;
     setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
+    setPreviewUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return URL.createObjectURL(file);
+    });
     setError(null);
   }
+
+  // The guided tour scans a synthetic plate photo: show it here like a real upload
+  React.useEffect(() => {
+    const onTourScan = (e: Event) => {
+      const { file, image } = (e as CustomEvent<TourVisionDetail>).detail;
+      handleFileSelect(file);
+      if (image) {
+        setActiveImage(image as unknown as WasteImageRecord);
+        if (typeof image.estimated_weight_grams === "number") {
+          setVerifiedWeightKg((image.estimated_weight_grams / 1000).toFixed(2));
+        }
+      }
+      void loadHistory();
+    };
+    window.addEventListener(TOUR_VISION_EVENT, onTourScan);
+    return () => window.removeEventListener(TOUR_VISION_EVENT, onTourScan);
+  }, [loadHistory]);
 
   async function handleAnalyze() {
     if (!activeRestaurant || !selectedFile) return;
@@ -160,16 +184,49 @@ function AiVisionContent() {
 
   return (
     <div className="space-y-6">
+      <CameraCapture
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={(file) => handleFileSelect(file)}
+      />
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Upload Panel */}
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle>Upload Leftover Plate / Tray Image</CardTitle>
+            <CardTitle>Capture or Upload a Leftover Plate / Tray</CardTitle>
             <CardDescription>
-              Analyzed by YOLO + OpenCV segmentation and Gemini visual classification (JPEG, PNG, WebP up to 10 MB)
+              Take a photo with your camera or upload one. Analyzed by YOLO + OpenCV segmentation and Gemini visual classification (JPEG, PNG, WebP up to 10 MB)
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button type="button" onClick={() => setCameraOpen(true)} className="w-full">
+                <Camera className="h-4 w-4" />
+                Take Photo
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => phoneCameraRef.current?.click()}
+                className="w-full"
+              >
+                <Smartphone className="h-4 w-4" />
+                Phone camera / file
+              </Button>
+              {/* On phones this opens the native camera app directly */}
+              <input
+                ref={phoneCameraRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  handleFileSelect(e.target.files?.[0] || null);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -197,7 +254,7 @@ function AiVisionContent() {
                 <Upload className="mb-2 h-8 w-8 text-[#2ecc71]" />
               )}
               <p className="text-xs font-medium text-slate-300">
-                Drag and drop a plate photo here, or browse
+                {previewUrl ? "Photo ready — analyze it below, or replace it" : "Drag and drop a plate photo here, or browse"}
               </p>
               <input
                 type="file"

@@ -3,9 +3,11 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { TourDataPanel, type DemoRunState } from "@/components/kitchen/TourDataPanel";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { APP_LANGUAGES, TOUR_UI, type AppLanguage } from "@/lib/i18n/languages";
 import { setTourLive } from "@/lib/tour-live";
+import { demoClipId, notifyDataChanged, TOUR_DEMOS } from "@/lib/tour-demo";
 import {
   FEATURE_COUNT,
   OVERVIEW_HOPS,
@@ -23,6 +25,20 @@ import {
 } from "@/lib/voice/narrator";
 
 const ADVANCE_DELAY_MS = 1100;
+/** Time to read the "added" result before moving on. */
+const DEMO_RESULT_MS = 2400;
+const TYPE_CHAR_MS = 32;
+const FIELD_PAUSE_MS = 380;
+
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
+/** Per-step flow: first Tray explains the feature, then enters synthetic data ("data" phase). */
+interface FlowState {
+  stepId: string;
+  phase: "explain" | "data";
+  runId: number;
+  narrationDone: boolean;
+}
 
 /** Rough reading time when the voice is muted, so the auto tour still moves on. */
 function silentDurationMs(text: string) {
@@ -57,6 +73,15 @@ export function RobotTour() {
   const [voiceSource, setVoiceSource] = React.useState<VoiceSource | null>(null);
   const [needsTap, setNeedsTap] = React.useState(false);
   const [replayNonce, setReplayNonce] = React.useState(0);
+  const [flowState, setFlowState] = React.useState<FlowState>({
+    stepId: "",
+    phase: "explain",
+    runId: 0,
+    narrationDone: false,
+  });
+  const [demoRun, setDemoRun] = React.useState<DemoRunState | null>(null);
+  const demoKeyRef = React.useRef<string | null>(null);
+  const liveKeyRef = React.useRef<string | null>(null);
 
   const total = ROBOT_TOUR_STEPS.length;
   const step = ROBOT_TOUR_STEPS[Math.min(tourStepIndex, total - 1)] || ROBOT_TOUR_STEPS[0];
@@ -66,7 +91,27 @@ export function RobotTour() {
     () => ({ fullName: userProfile?.full_name, restaurantName: activeRestaurant?.name }),
     [userProfile?.full_name, activeRestaurant?.name]
   );
-  const { title, speech } = stepText(step, language, who);
+  const { title, speech: featureSpeech } = stepText(step, language, who);
+  const demo = TOUR_DEMOS[step.id];
+  const restaurantId = activeRestaurant?.id;
+  const flow: FlowState =
+    flowState.stepId === step.id ? flowState : { stepId: step.id, phase: "explain", runId: 0, narrationDone: false };
+  const phase = flow.phase;
+  const demoKey = `${step.id}:${flow.runId}`;
+  const speech = phase === "data" && demo ? demo.speech[language] || demo.speech.en : featureSpeech;
+  const activeDemoRun = phase === "data" && demoRun?.key === demoKey ? demoRun : null;
+
+  const enterDataPhase = React.useCallback(() => {
+    setFlowState((f) => ({
+      stepId: step.id,
+      phase: "data",
+      runId: (f.stepId === step.id ? f.runId : 0) + 1,
+      narrationDone: false,
+    }));
+  }, [step.id]);
+  const markNarrationDone = React.useCallback(() => {
+    setFlowState((f) => (f.stepId === step.id ? { ...f, narrationDone: true } : f));
+  }, [step.id]);
   const targetRoute = step.route ?? "/";
   const onTargetPage = pathname === targetRoute;
 
@@ -147,16 +192,30 @@ export function RobotTour() {
       }, delay);
     };
 
+    const inData = phase === "data" && !!demo;
+    const hasDemo = phase === "explain" && !!demo;
+    let phaseTimer: number | undefined;
+    // After the feature line: switch to entering data; after the data line: mark narration done
+    const finishLine = (delay: number) => {
+      if (inData) {
+        phaseTimer = window.setTimeout(() => !cancelled && markNarrationDone(), Math.max(200, delay - ADVANCE_DELAY_MS));
+      } else if (hasDemo) {
+        phaseTimer = window.setTimeout(() => !cancelled && enterDataPhase(), Math.max(500, delay - ADVANCE_DELAY_MS));
+      } else {
+        scheduleNext(delay);
+      }
+    };
+
     if (muted) {
       narrator.stop();
-      scheduleNext(silentDurationMs(speech));
+      finishLine(silentDurationMs(speech));
     } else {
       const startedAt = Date.now();
       (async () => {
         setNeedsTap(false);
         setPreparing(true);
         const source = await narrator.speak(speech, {
-          clipId: tourClipId(step.id, language),
+          clipId: inData ? demoClipId(step.id, language) : tourClipId(step.id, language),
           language,
           onStart: (src) => {
             if (cancelled) return;
@@ -170,7 +229,7 @@ export function RobotTour() {
             setSpeaking(false);
             setTourLive({ speaking: false });
             // If the voice ended suspiciously fast (e.g. no voice for this language), allow reading time
-            scheduleNext(Math.max(ADVANCE_DELAY_MS, minReadMs(speech) - (Date.now() - startedAt)));
+            finishLine(Math.max(ADVANCE_DELAY_MS, minReadMs(speech) - (Date.now() - startedAt)));
           },
         });
         if (cancelled) return;
@@ -184,18 +243,78 @@ export function RobotTour() {
     }
 
     // Warm up the next line so it starts without a pause
-    const next = ROBOT_TOUR_STEPS[tourStepIndex + 1];
-    if (next) prefetchNarration(stepText(next, language, who).speech, tourClipId(next.id, language), language);
+    if (hasDemo) {
+      prefetchNarration(demo.speech[language] || demo.speech.en, demoClipId(step.id, language), language);
+    } else {
+      const next = ROBOT_TOUR_STEPS[tourStepIndex + 1];
+      if (next) prefetchNarration(stepText(next, language, who).speech, tourClipId(next.id, language), language);
+    }
 
     return () => {
       cancelled = true;
       if (advanceTimer) window.clearTimeout(advanceTimer);
+      if (phaseTimer) window.clearTimeout(phaseTimer);
       setSpeaking(false);
       setPreparing(false);
       setTourLive({ speaking: false });
       narrator.stop();
     };
-  }, [tourActive, paused, muted, step.id, speech, language, tourStepIndex, goTo, who, replayNonce]);
+  }, [tourActive, paused, muted, step.id, speech, language, tourStepIndex, goTo, who, replayNonce, phase, demo, enterDataPhase, markNarrationDone]);
+
+  // 5) Data phase: type the synthetic data field by field, then really add it
+  React.useEffect(() => {
+    liveKeyRef.current = tourActive && phase === "data" ? demoKey : null;
+  }, [tourActive, phase, demoKey]);
+
+  React.useEffect(() => {
+    if (!tourActive || phase !== "data" || !demo) return;
+    // Run once per entry into the data phase (also under React StrictMode double effects)
+    if (demoKeyRef.current === demoKey) return;
+    demoKeyRef.current = demoKey;
+    const key = demoKey;
+    const alive = () => liveKeyRef.current === key;
+    const update = (patch: Partial<DemoRunState>) =>
+      setDemoRun((prev) => (prev && prev.key === key ? { ...prev, ...patch } : prev));
+
+    setDemoRun({ key, status: "planning", fields: [], typedFields: 0, typedChars: 0 });
+    void (async () => {
+      try {
+        if (!restaurantId) throw new Error("Select a restaurant to add sample data.");
+        const plan = await demo.plan({ restaurantId });
+        if (!alive()) return;
+        update({ status: "typing", fields: plan.fields });
+        for (let f = 0; f < plan.fields.length; f++) {
+          const value = plan.fields[f].value;
+          for (let c = 1; c <= value.length; c += 2) {
+            if (!alive()) return;
+            update({ typedFields: f, typedChars: c });
+            await sleep(TYPE_CHAR_MS);
+          }
+          update({ typedFields: f + 1, typedChars: 0 });
+          await sleep(FIELD_PAUSE_MS);
+        }
+        if (!alive()) return;
+        if (!plan.commit) {
+          update({ status: "done" });
+          return;
+        }
+        update({ status: "saving" });
+        const result = await plan.commit();
+        notifyDataChanged();
+        if (alive()) update({ status: "done", result });
+      } catch (err) {
+        if (alive()) update({ status: "error", error: err instanceof Error ? err.message : "Could not add sample data" });
+      }
+    })();
+  }, [tourActive, phase, demo, demoKey, restaurantId]);
+
+  // 6) Move on once the data line is spoken and the sample data is in
+  const demoFinished = activeDemoRun?.status === "done" || activeDemoRun?.status === "error";
+  React.useEffect(() => {
+    if (!tourActive || paused || phase !== "data" || !flow.narrationDone || !demoFinished) return;
+    const t = window.setTimeout(() => goTo(tourStepIndex + 1), DEMO_RESULT_MS);
+    return () => window.clearTimeout(t);
+  }, [tourActive, paused, phase, flow.narrationDone, demoFinished, goTo, tourStepIndex]);
 
   React.useEffect(() => {
     if (!tourActive) setTourLive({ speaking: false, spotOverride: null });
@@ -275,6 +394,14 @@ export function RobotTour() {
         </div>
 
         <p className="mt-2 max-h-28 overflow-y-auto text-[13px] leading-relaxed text-slate-200">{speech}</p>
+
+        {phase === "data" && demo && (
+          <TourDataPanel
+            heading={demo.heading[language] || demo.heading.en}
+            model={demo.model}
+            run={activeDemoRun}
+          />
+        )}
 
         <div className="mt-1.5 flex min-h-[18px] flex-wrap items-center gap-2 text-[10px] text-slate-400" aria-live="polite">
           {needsTap && !muted && !paused ? (

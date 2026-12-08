@@ -91,6 +91,17 @@ function audioResponse(entry: CachedAudio, cached: boolean) {
 }
 
 /**
+ * ElevenLabs model per language. eleven_multilingual_v2 covers English and Hindi but not Telugu,
+ * so Telugu uses eleven_v3. Override with ELEVENLABS_MODEL_ID_EN / _TE / _HI.
+ */
+function elevenLabsModel(language: AppLanguage): string {
+  const perLang = process.env[`ELEVENLABS_MODEL_ID_${language.toUpperCase()}`];
+  if (perLang) return perLang;
+  if (language === "te") return "eleven_v3";
+  return process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2";
+}
+
+/**
  * Optional cloned voice (the owner's own voice) via ElevenLabs.
  * Enabled when ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID are set; ELEVENLABS_LANGUAGES
  * (default "en,hi,te") limits which tour languages use it. Falls back to Gemini on any error.
@@ -99,7 +110,7 @@ async function tryClonedVoice(text: string, language: AppLanguage): Promise<Cach
   const apiKey = process.env.ELEVENLABS_API_KEY;
   const voiceId = process.env.ELEVENLABS_VOICE_ID;
   if (!apiKey || !voiceId) return null;
-  const langs = (process.env.ELEVENLABS_LANGUAGES || "en,hi,te").split(",").map((l) => l.trim());
+  const langs = (process.env.ELEVENLABS_LANGUAGES || "en,te,hi").split(",").map((l) => l.trim());
   if (!langs.includes(language)) return null;
   try {
     const res = await fetch(
@@ -110,7 +121,7 @@ async function tryClonedVoice(text: string, language: AppLanguage): Promise<Cach
         signal: AbortSignal.timeout(20000),
         body: JSON.stringify({
           text,
-          model_id: process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2",
+          model_id: elevenLabsModel(language),
           language_code: language,
         }),
       }

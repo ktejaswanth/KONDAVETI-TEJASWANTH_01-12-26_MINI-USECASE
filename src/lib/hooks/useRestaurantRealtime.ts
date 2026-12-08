@@ -1,7 +1,21 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
+import { DATA_CHANGED_EVENT } from "@/lib/tour-demo";
+
+/** Reloads a view when the guided tour adds sample data. */
+export function useDataChangedRefresh(onChange: () => void) {
+  const ref = useRef(onChange);
+  useEffect(() => {
+    ref.current = onChange;
+  });
+  useEffect(() => {
+    const handler = () => ref.current();
+    window.addEventListener(DATA_CHANGED_EVENT, handler);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, handler);
+  }, []);
+}
 
 type RealtimeTable =
   | "waste_records"
@@ -20,6 +34,8 @@ export function useRestaurantRealtime(
   tables: RealtimeTable[],
   onChange: () => void
 ) {
+  useDataChangedRefresh(onChange);
+
   useEffect(() => {
     if (!restaurantId || tables.length === 0 || !isSupabaseBrowserConfigured()) {
       return;
