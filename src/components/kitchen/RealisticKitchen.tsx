@@ -30,7 +30,8 @@ const HOTSPOTS: Array<{ id: KitchenSpot; label: string; sub: string; route?: str
   { id: "shelves", label: "Ingredient Shelves", sub: "Catalog & par levels", route: "/ingredients", x: 35, y: 33 },
   { id: "stove", label: "Cooking Line", sub: "Menu & Recipes", route: "/menu", x: 62, y: 47 },
   { id: "island", label: "Prep Island", sub: "Preparation Planner", route: "/preparation-planner", x: 50, y: 66 },
-  { id: "plates", label: "Plate Return", sub: "Log waste · AI plate scan", route: "/waste", x: 68, y: 79 },
+  { id: "plates", label: "Plate Return", sub: "Log waste", route: "/waste", x: 68, y: 79 },
+  { id: "plates", label: "AI Food Vision", sub: "Scan a plate with the camera", route: "/ai-vision", x: 44, y: 88 },
   { id: "rightShelves", label: "Forecast Board", sub: "Demand Forecasting", route: "/forecasting", x: 91, y: 45 },
   { id: "plants", label: "Green Corner", sub: "Sustainability", route: "/sustainability", x: 6, y: 22 },
 ];
@@ -136,7 +137,7 @@ export function RealisticKitchen({
         {!tourActive &&
           HOTSPOTS.map((h) => (
             <button
-              key={h.id}
+              key={h.route ?? h.id}
               type="button"
               onClick={() => h.route && onSpotClick(h.id, h.route)}
               className="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
@@ -147,9 +148,10 @@ export function RealisticKitchen({
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2ecc71]/60" />
                 <span className="relative h-2.5 w-2.5 rounded-full bg-[#2ecc71] shadow-[0_0_12px_#2ecc71]" />
               </span>
-              <span className="pointer-events-none absolute left-1/2 top-6 w-max -translate-x-1/2 rounded-xl border border-[#2ecc71]/40 bg-[#07110c]/90 px-2.5 py-1.5 text-left opacity-0 shadow-lg backdrop-blur-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                <span className="block text-[11px] font-semibold text-white">{h.label}</span>
-                <span className="block text-[10px] text-[#86efac]">{h.sub} →</span>
+              {/* Station name is always visible; what it opens shows on hover */}
+              <span className="pointer-events-none absolute left-1/2 top-5 w-max -translate-x-1/2 rounded-xl border border-[#2ecc71]/40 bg-[#07110c]/85 px-2 py-1 text-left shadow-lg backdrop-blur-md transition-all group-hover:px-2.5 group-hover:py-1.5">
+                <span className="block text-[10.5px] font-semibold text-white">{h.label}</span>
+                <span className="hidden text-[10px] text-[#86efac] group-hover:block group-focus-visible:block">{h.sub} →</span>
               </span>
             </button>
           ))}

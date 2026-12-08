@@ -7,7 +7,7 @@ import {
   validateImageBufferSignature,
   validateUploadedImageFile,
 } from "@/lib/security/validation";
-import { requireRestaurantContext } from "@/lib/supabase/server";
+import { createAdminSupabaseClient, requireRestaurantContext } from "@/lib/supabase/server";
 
 export async function GET(req: NextRequest) {
   try {
@@ -378,6 +378,57 @@ export async function POST(req: NextRequest) {
         }
       }
     }
+    return handleApiError(err);
+  }
+}
+
+/**
+ * DELETE /api/v1/ai/vision/analyze?id=...&restaurantId=... — removes a scan from the history
+ * together with its original and annotated photos. Owners, managers and chefs only.
+ * waste_images has no DELETE RLS policy, so after the role check the admin client does the
+ * delete, always scoped to the caller's restaurant.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    const id = req.nextUrl.searchParams.get("id");
+    const restaurantId = req.nextUrl.searchParams.get("restaurantId");
+    if (!id) {
+      return NextResponse.json({ error: "id is required" }, { status: 400 });
+    }
+    const ctx = await requireRestaurantContext(restaurantId, ["owner", "manager", "chef"]);
+    const admin = createAdminSupabaseClient();
+
+    const { data: img, error: findErr } = await admin
+      .from("waste_images")
+      .select("id, storage_path, annotated_storage_path")
+      .eq("id", id)
+      .eq("restaurant_id", ctx.restaurantId)
+      .maybeSingle();
+    if (findErr) throw findErr;
+    if (!img) {
+      return NextResponse.json({ error: "Scan not found" }, { status: 404 });
+    }
+
+    const paths = [img.storage_path, img.annotated_storage_path].filter(Boolean) as string[];
+    if (paths.length > 0) {
+      const { error: storageErr } = await admin.storage.from("waste-images").remove(paths);
+      if (storageErr) console.warn("[vision] Could not remove scan photos:", storageErr.message);
+    }
+
+    const { data: removed, error } = await admin
+      .from("waste_images")
+      .delete()
+      .eq("id", id)
+      .eq("restaurant_id", ctx.restaurantId)
+      .select("id");
+    if (error) throw error;
+    // Never report success unless the row is really gone
+    if (!removed || removed.length === 0) {
+      return NextResponse.json({ error: "The scan could not be deleted. Please try again." }, { status: 409 });
+    }
+
+    return NextResponse.json({ deleted: true });
+  } catch (err) {
     return handleApiError(err);
   }
 }

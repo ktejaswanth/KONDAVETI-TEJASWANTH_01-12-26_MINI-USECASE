@@ -10,6 +10,7 @@ import {
   Sparkles,
   Square,
   Volume2,
+  X,
 } from "lucide-react";
 import { useOptionalRestaurant } from "@/components/layout/RestaurantContext";
 import { cn } from "@/lib/utils";
@@ -32,9 +33,12 @@ function timeAgo(iso: string) {
 export function AIBriefingCard({
   variant = "full",
   className,
+  onClose,
 }: {
   variant?: "full" | "compact";
   className?: string;
+  /** Shows a close (×) button that hides the card */
+  onClose?: () => void;
 }) {
   const ctx = useOptionalRestaurant();
   const restaurantId = ctx?.activeRestaurant?.id;
@@ -151,6 +155,20 @@ export function AIBriefingCard({
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={() => {
+                getNarrator().stop();
+                onClose();
+              }}
+              aria-label="Close AI briefing"
+              title="Close"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
