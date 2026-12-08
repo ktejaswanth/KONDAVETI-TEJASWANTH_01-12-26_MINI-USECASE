@@ -1,40 +1,28 @@
 "use client";
 
-import * as React from "react";
-import { AlertTriangle, BrainCircuit, CheckCircle2, Database, Loader2 } from "lucide-react";
-import type { DemoField, DemoModel } from "@/lib/tour-demo";
-import { cn } from "@/lib/utils";
+import { AlertTriangle, CheckCircle2, Database, Loader2, MousePointerClick } from "lucide-react";
 
 export interface DemoRunState {
   key: string;
-  status: "planning" | "typing" | "saving" | "done" | "error";
-  fields: DemoField[];
-  /** Fields fully typed so far */
-  typedFields: number;
-  /** Characters typed in the current field */
-  typedChars: number;
+  status: "planning" | "filling" | "done" | "error";
+  /** The field / button Tray is working on right now (shown highlighted on the page) */
+  current: { label: string; meaning: string; isButton: boolean } | null;
+  index: number;
+  total: number;
   result?: string;
   error?: string;
 }
 
-/** Shows Tray typing synthetic data into each part of the record, what each part means, and the model used. */
+/**
+ * Small status card while Tray fills the page's real form: which field it's on and when it's saved.
+ */
 export function TourDataPanel({
   heading,
-  model,
   run,
 }: {
   heading: string;
-  model?: DemoModel;
   run: DemoRunState | null;
 }) {
-  const listRef = React.useRef<HTMLDivElement>(null);
-  const current = run?.typedFields ?? 0;
-
-  React.useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-row="${current}"]`);
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [current]);
-
   return (
     <div className="mt-2 rounded-xl border border-[#2ecc71]/30 bg-[#0d1d15] p-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -47,77 +35,36 @@ export function TourDataPanel({
         </span>
       </div>
 
-      {model && (
-        <div className="mt-2 rounded-lg border border-sky-400/25 bg-sky-500/[0.07] p-2 text-[10.5px] leading-snug text-slate-300">
-          <div className="flex items-center gap-1 font-semibold text-sky-200">
-            <BrainCircuit className="h-3.5 w-3.5" /> Model: {model.name}
-          </div>
-          <div className="mt-0.5">
-            <span className="text-slate-400">How: </span>
-            {model.how}
-          </div>
-          <div>
-            <span className="text-slate-400">Why: </span>
-            {model.why}
-          </div>
-        </div>
-      )}
-
-      <div ref={listRef} className="mt-2 max-h-36 space-y-1 overflow-y-auto pr-1">
+      <div className="mt-2 text-[11px]" aria-live="polite">
         {!run || run.status === "planning" ? (
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-            <Loader2 className="h-3 w-3 animate-spin" /> Preparing sample data…
+          <span className="inline-flex items-center gap-1.5 text-slate-400">
+            <Loader2 className="h-3 w-3 animate-spin" /> Getting the form ready…
+          </span>
+        ) : run.status === "filling" && run.current ? (
+          <div className="flex items-start gap-1.5 text-slate-200">
+            {run.current.isButton ? (
+              <MousePointerClick className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2ecc71]" />
+            ) : (
+              <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin text-[#2ecc71]" />
+            )}
+            <span>
+              <span className="text-slate-400">
+                {run.index + 1}/{run.total} ·{" "}
+              </span>
+              <span className="font-semibold text-white">{run.current.label}</span>
+              <span className="text-slate-400"> — {run.current.meaning}</span>
+            </span>
           </div>
-        ) : (
-          run.fields.map((field, i) => {
-            const done = i < run.typedFields || run.status === "saving" || run.status === "done" || run.status === "error";
-            const active = !done && i === run.typedFields;
-            const shown = done ? field.value : active ? field.value.slice(0, run.typedChars) : "";
-            return (
-              <div
-                key={field.label}
-                data-row={i}
-                className={cn(
-                  "grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)] gap-x-2 rounded-md px-1.5 py-1 transition-colors",
-                  active ? "bg-[#2ecc71]/12" : "bg-white/[0.02]",
-                  !done && !active && "opacity-45"
-                )}
-              >
-                <div className="text-[10.5px] font-medium text-slate-300">{field.label}</div>
-                <div className="min-h-[15px] font-mono text-[10.5px] text-white">
-                  {shown}
-                  {active && <span className="ml-px inline-block h-3 w-[5px] animate-pulse bg-[#2ecc71] align-middle" />}
-                </div>
-                <div className="col-span-2 text-[10px] leading-snug text-slate-400">{field.meaning}</div>
-              </div>
-            );
-          })
-        )}
+        ) : run.status === "done" ? (
+          <span className="inline-flex items-start gap-1.5 font-medium text-[#86efac]">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {run.result}
+          </span>
+        ) : run.status === "error" ? (
+          <span className="inline-flex items-start gap-1.5 font-medium text-amber-200">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Couldn&apos;t fill the form: {run.error}
+          </span>
+        ) : null}
       </div>
-
-      {run && (run.status === "saving" || run.status === "done" || run.status === "error") && (
-        <div
-          className={cn(
-            "mt-2 flex items-start gap-1.5 text-[11px] font-medium",
-            run.status === "error" ? "text-amber-200" : "text-[#86efac]"
-          )}
-          aria-live="polite"
-        >
-          {run.status === "saving" ? (
-            <>
-              <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin" /> Adding it to TrayTrack…
-            </>
-          ) : run.status === "done" ? (
-            <>
-              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {run.result || "Done — these are the parts of the data"}
-            </>
-          ) : (
-            <>
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Couldn&apos;t add the sample: {run.error}
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }

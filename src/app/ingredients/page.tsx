@@ -146,18 +146,19 @@ function IngredientsContent() {
             <Input
               required
               placeholder="Ingredient name (e.g. Basmati Rice)"
+              data-tour="ingredients.name"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
             <div className="grid grid-cols-2 gap-3">
-              <Select value={unit} onChange={(e) => setUnit(e.target.value)}>
+              <Select data-tour="ingredients.unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
                 <option value="kg">kg</option>
                 <option value="g">g</option>
                 <option value="l">l</option>
                 <option value="ml">ml</option>
                 <option value="pcs">pcs</option>
               </Select>
-              <Select value={storageType} onChange={(e) => setStorageType(e.target.value)}>
+              <Select data-tour="ingredients.storage" value={storageType} onChange={(e) => setStorageType(e.target.value)}>
                 <option value="chilled">Chilled</option>
                 <option value="dry">Dry</option>
                 <option value="frozen">Frozen</option>
@@ -170,6 +171,7 @@ function IngredientsContent() {
                 <Input
                   type="number"
                   step="0.01"
+                  data-tour="ingredients.unitCost"
                   value={unitCost}
                   onChange={(e) => setUnitCost(e.target.value)}
                 />
@@ -179,6 +181,7 @@ function IngredientsContent() {
                 <Input
                   type="number"
                   step="0.1"
+                  data-tour="ingredients.safetyStock"
                   value={safetyStock}
                   onChange={(e) => setSafetyStock(e.target.value)}
                 />
@@ -188,12 +191,13 @@ function IngredientsContent() {
                 <Input
                   type="number"
                   step="0.1"
+                  data-tour="ingredients.initialQty"
                   value={initialQty}
                   onChange={(e) => setInitialQty(e.target.value)}
                 />
               </div>
             </div>
-            <Button type="submit" className="w-full">
+            <Button type="submit" className="w-full" data-tour="ingredients.submit">
               <Plus className="h-4 w-4" />
               Add Ingredient
             </Button>

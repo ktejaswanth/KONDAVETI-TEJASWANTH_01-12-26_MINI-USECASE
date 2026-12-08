@@ -312,6 +312,7 @@ function MenuContent() {
               <div className="grid grid-cols-2 gap-3">
                 <Select
                   required
+                  data-tour="menu.dish"
                   value={mealMenuId}
                   onChange={(e) => setMealMenuId(e.target.value)}
                 >
@@ -325,6 +326,7 @@ function MenuContent() {
                 <Input
                   type="date"
                   required
+                  data-tour="menu.date"
                   value={serviceDate}
                   onChange={(e) => setServiceDate(e.target.value)}
                 />
@@ -336,6 +338,7 @@ function MenuContent() {
                     type="number"
                     min="0"
                     required
+                    data-tour="menu.prepared"
                     value={qtyPrepared}
                     onChange={(e) => setQtyPrepared(e.target.value)}
                   />
@@ -346,12 +349,13 @@ function MenuContent() {
                     type="number"
                     min="0"
                     required
+                    data-tour="menu.sold"
                     value={qtySold}
                     onChange={(e) => setQtySold(e.target.value)}
                   />
                 </div>
               </div>
-              <Button type="submit" variant="emerald" size="sm">
+              <Button type="submit" variant="emerald" size="sm" data-tour="menu.submit">
                 <Plus className="h-4 w-4" />
                 Record Service Counts
               </Button>

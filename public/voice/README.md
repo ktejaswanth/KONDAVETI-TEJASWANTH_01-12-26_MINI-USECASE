@@ -34,9 +34,8 @@ To ship your voice to every user, put one file per step and language in this fol
 | `tour-{lang}-settings_team` | 16. Settings, Team & Alerts |
 | `tour-{lang}-outro` | 17. You're all set! |
 
-While a step enters its synthetic sample data, Tray speaks a second line explaining the data and
-the model. Its clip is `tour-{lang}-{step}-data`, for the steps `inventory`, `ingredients`, `menu`,
-`forecasting`, `prep_planner`, `waste_logging`, `ai_vision`, `dashboard` and `ai_insights`.
+While a step types its synthetic sample data into the page's form, Tray speaks one short extra line. Its clip is `tour-{lang}-{step}-data`, for the steps `inventory`, `ingredients`, `menu`,
+`forecasting`, `prep_planner`, `waste_logging`, `ai_vision` and `ai_insights`.
 
 ## Train the cloned voice from your recordings
 

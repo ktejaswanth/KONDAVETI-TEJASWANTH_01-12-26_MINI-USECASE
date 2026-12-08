@@ -5,7 +5,6 @@ import * as React from "react";
 import { Camera, CheckCircle2, Info, Loader2, Smartphone, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CameraCapture } from "@/components/vision/CameraCapture";
-import { TOUR_VISION_EVENT, type TourVisionDetail } from "@/lib/tour-demo";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -99,23 +98,6 @@ function AiVisionContent() {
     });
     setError(null);
   }
-
-  // The guided tour scans a synthetic plate photo: show it here like a real upload
-  React.useEffect(() => {
-    const onTourScan = (e: Event) => {
-      const { file, image } = (e as CustomEvent<TourVisionDetail>).detail;
-      handleFileSelect(file);
-      if (image) {
-        setActiveImage(image as unknown as WasteImageRecord);
-        if (typeof image.estimated_weight_grams === "number") {
-          setVerifiedWeightKg((image.estimated_weight_grams / 1000).toFixed(2));
-        }
-      }
-      void loadHistory();
-    };
-    window.addEventListener(TOUR_VISION_EVENT, onTourScan);
-    return () => window.removeEventListener(TOUR_VISION_EVENT, onTourScan);
-  }, [loadHistory]);
 
   async function handleAnalyze() {
     if (!activeRestaurant || !selectedFile) return;
@@ -259,6 +241,7 @@ function AiVisionContent() {
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
+                data-tour="vision.file"
                 onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
                 className="mt-3 text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#2ecc71] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#051a0d] hover:file:bg-[#3ee082]"
               />
@@ -272,6 +255,7 @@ function AiVisionContent() {
                 type="number"
                 min="1"
                 placeholder="Leave blank if uncalibrated (returns null weight)"
+                data-tour="vision.grams"
                 value={calibratedGrams}
                 onChange={(e) => setCalibratedGrams(e.target.value)}
               />
@@ -283,6 +267,7 @@ function AiVisionContent() {
               onClick={handleAnalyze}
               disabled={!selectedFile || analyzing}
               className="w-full"
+              data-tour="vision.submit"
             >
               {analyzing ? (
                 <>

@@ -8,6 +8,7 @@ import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { APP_LANGUAGES, TOUR_UI, type AppLanguage } from "@/lib/i18n/languages";
 import { setTourLive } from "@/lib/tour-live";
 import { demoClipId, notifyDataChanged, TOUR_DEMOS } from "@/lib/tour-demo";
+import { clearSpotlight, fillField, pressButton } from "@/lib/tour-typer";
 import {
   FEATURE_COUNT,
   OVERVIEW_HOPS,
@@ -27,10 +28,6 @@ import {
 const ADVANCE_DELAY_MS = 1100;
 /** Time to read the "added" result before moving on. */
 const DEMO_RESULT_MS = 2400;
-const TYPE_CHAR_MS = 32;
-const FIELD_PAUSE_MS = 380;
-
-const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 /** Per-step flow: first Tray explains the feature, then enters synthetic data ("data" phase). */
 interface FlowState {
@@ -93,7 +90,6 @@ export function RobotTour() {
   );
   const { title, speech: featureSpeech } = stepText(step, language, who);
   const demo = TOUR_DEMOS[step.id];
-  const restaurantId = activeRestaurant?.id;
   const flow: FlowState =
     flowState.stepId === step.id ? flowState : { stepId: step.id, phase: "explain", runId: 0, narrationDone: false };
   const phase = flow.phase;
@@ -261,10 +257,13 @@ export function RobotTour() {
     };
   }, [tourActive, paused, muted, step.id, speech, language, tourStepIndex, goTo, who, replayNonce, phase, demo, enterDataPhase, markNarrationDone]);
 
-  // 5) Data phase: type the synthetic data field by field, then really add it
+  // 5) Data phase: type the synthetic data into the page's real form, then press its own button
   React.useEffect(() => {
     liveKeyRef.current = tourActive && phase === "data" ? demoKey : null;
+    if (liveKeyRef.current === null) clearSpotlight();
   }, [tourActive, phase, demoKey]);
+
+  React.useEffect(() => () => clearSpotlight(), []);
 
   React.useEffect(() => {
     if (!tourActive || phase !== "data" || !demo) return;
@@ -276,37 +275,37 @@ export function RobotTour() {
     const update = (patch: Partial<DemoRunState>) =>
       setDemoRun((prev) => (prev && prev.key === key ? { ...prev, ...patch } : prev));
 
-    setDemoRun({ key, status: "planning", fields: [], typedFields: 0, typedChars: 0 });
+    setDemoRun({ key, status: "planning", current: null, index: 0, total: 0 });
     void (async () => {
       try {
-        if (!restaurantId) throw new Error("Select a restaurant to add sample data.");
-        const plan = await demo.plan({ restaurantId });
+        const plan = await demo.plan();
         if (!alive()) return;
-        update({ status: "typing", fields: plan.fields });
-        for (let f = 0; f < plan.fields.length; f++) {
-          const value = plan.fields[f].value;
-          for (let c = 1; c <= value.length; c += 2) {
-            if (!alive()) return;
-            update({ typedFields: f, typedChars: c });
-            await sleep(TYPE_CHAR_MS);
+        update({ status: "filling", total: plan.actions.length });
+        let pressedButton = false;
+        for (let i = 0; i < plan.actions.length; i++) {
+          const action = plan.actions[i];
+          if (!alive()) return;
+          update({
+            index: i,
+            current: { label: action.label, meaning: action.meaning, isButton: action.kind === "submit" },
+          });
+          if (action.kind === "fill") {
+            await fillField(action, alive);
+          } else {
+            await pressButton(action, alive);
+            pressedButton = true;
           }
-          update({ typedFields: f + 1, typedChars: 0 });
-          await sleep(FIELD_PAUSE_MS);
         }
+        clearSpotlight();
         if (!alive()) return;
-        if (!plan.commit) {
-          update({ status: "done" });
-          return;
-        }
-        update({ status: "saving" });
-        const result = await plan.commit();
-        notifyDataChanged();
-        if (alive()) update({ status: "done", result });
+        if (pressedButton) notifyDataChanged();
+        update({ status: "done", current: null, result: plan.done });
       } catch (err) {
-        if (alive()) update({ status: "error", error: err instanceof Error ? err.message : "Could not add sample data" });
+        clearSpotlight();
+        if (alive()) update({ status: "error", current: null, error: err instanceof Error ? err.message : "Could not fill the form" });
       }
     })();
-  }, [tourActive, phase, demo, demoKey, restaurantId]);
+  }, [tourActive, phase, demo, demoKey]);
 
   // 6) Move on once the data line is spoken and the sample data is in
   const demoFinished = activeDemoRun?.status === "done" || activeDemoRun?.status === "error";
@@ -333,7 +332,12 @@ export function RobotTour() {
       role="region"
       aria-label="Guided Kitchen Tour"
       lang={APP_LANGUAGES.find((l) => l.id === language)?.bcp47}
-      className="fixed bottom-4 left-1/2 z-50 w-[min(94vw,680px)] -translate-x-1/2"
+      className={cn(
+        "fixed bottom-4 z-50 transition-all duration-500",
+        phase === "data" && demo
+          ? "right-4 w-[min(94vw,460px)]"
+          : "left-1/2 w-[min(94vw,680px)] -translate-x-1/2"
+      )}
     >
       {/* Animated robot guide riding on the dock while touring the pages */}
       {showPageRobot && (
@@ -393,12 +397,18 @@ export function RobotTour() {
           </div>
         </div>
 
-        <p className="mt-2 max-h-28 overflow-y-auto text-[13px] leading-relaxed text-slate-200">{speech}</p>
+        <p
+          className={cn(
+            "mt-2 overflow-y-auto leading-relaxed text-slate-200",
+            phase === "data" && demo ? "max-h-16 text-[12px]" : "max-h-28 text-[13px]"
+          )}
+        >
+          {speech}
+        </p>
 
         {phase === "data" && demo && (
           <TourDataPanel
             heading={demo.heading[language] || demo.heading.en}
-            model={demo.model}
             run={activeDemoRun}
           />
         )}

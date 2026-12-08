@@ -166,11 +166,13 @@ function PrepPlannerContent() {
         <div className="flex flex-wrap items-center gap-2">
           <Input
             type="date"
+            data-tour="prep.date"
             value={planDate}
             onChange={(e) => setPlanDate(e.target.value)}
             className="w-44"
           />
           <Select
+            data-tour="prep.meal"
             value={mealPeriod}
             onChange={(e) => setMealPeriod(e.target.value)}
             className="w-36"
@@ -180,7 +182,7 @@ function PrepPlannerContent() {
             <option value="dinner">Dinner</option>
             <option value="breakfast">Breakfast</option>
           </Select>
-          <Button onClick={handleGenerate} disabled={generating}>
+          <Button onClick={handleGenerate} disabled={generating} data-tour="prep.submit">
             {generating ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
