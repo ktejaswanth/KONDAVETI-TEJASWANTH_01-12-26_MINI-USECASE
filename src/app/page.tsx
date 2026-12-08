@@ -8,6 +8,9 @@ import {
   Recycle,
   Target,
   UtensilsCrossed,
+  Box,
+  Camera,
+  Sparkles,
 } from "lucide-react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
@@ -329,6 +332,23 @@ function KitchenHomeInner() {
         }).title
       : greeting;
 
+  // The AI briefing card can be closed; stays closed for this browser session
+  const [briefingClosed, setBriefingClosedState] = React.useState(() => {
+    try {
+      return typeof window !== "undefined" && window.sessionStorage.getItem("traytrack_briefing_closed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setBriefingClosed = React.useCallback((closed: boolean) => {
+    setBriefingClosedState(closed);
+    try {
+      window.sessionStorage.setItem("traytrack_briefing_closed", closed ? "1" : "0");
+    } catch {
+      // storage unavailable: just keep it for this page view
+    }
+  }, []);
+
   const handleNavigateRoute = React.useCallback(
     (route: string) => {
       router.push(route);
@@ -408,8 +428,12 @@ function KitchenHomeInner() {
       />
 
       <main className="relative flex-1 min-w-0 h-full overflow-hidden">
-        {/* 3D / 2D Interactive Kitchen Viewport */}
-        <div className="absolute inset-0">
+        {/* 3D / 2D Interactive Kitchen Viewport (in the kitchen photo view the metric cards sit below it) */}
+        <div
+          className={`absolute inset-x-0 top-0 ${
+            viewMode === "real" && !tourActive ? "bottom-[188px] lg:bottom-[104px]" : "bottom-0"
+          }`}
+        >
           {viewMode === "real" ? (
             <RealisticKitchen
               spot={robotSpot}
@@ -497,10 +521,21 @@ function KitchenHomeInner() {
                 )}
                 <button
                   type="button"
+                  onClick={() => handleNavigateRoute("/ai-vision")}
+                  title="AI Food Waste Vision — take or upload a plate photo"
+                  aria-label="AI Food Vision"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#2ecc71]/40 bg-[#0e1512]/80 px-3 text-[11px] font-medium text-[#86efac] backdrop-blur-md hover:text-white cursor-pointer"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span className="hidden xl:inline">AI Food Vision</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setViewMode(viewMode === "real" ? "3d" : "real")}
                   title="Switch between the realistic kitchen and the interactive 3D kitchen"
-                  className="inline-flex h-9 items-center rounded-full border border-[#2ecc71]/40 bg-[#0e1512]/80 px-3 text-[11px] font-medium text-[#86efac] backdrop-blur-md hover:text-white cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#2ecc71]/40 bg-[#0e1512]/80 px-3 text-[11px] font-medium text-[#86efac] backdrop-blur-md hover:text-white cursor-pointer"
                 >
+                  <Box className="h-3.5 w-3.5" />
                   {viewMode === "real" ? "Interactive 3D" : "Realistic View"}
                 </button>
                 {viewMode === "3d" && (
@@ -532,8 +567,19 @@ function KitchenHomeInner() {
         {/* AI Daily Briefing — Gemini summary of today's real kitchen data, with voice */}
         {isAuthenticated && activeRestaurant && !tourActive && !explore && (
           <div className="pointer-events-none absolute top-20 right-4 z-20 hidden w-[340px] md:block">
-            <div className="pointer-events-auto">
-              <AIBriefingCard variant="compact" />
+            <div className="pointer-events-auto flex justify-end">
+              {briefingClosed ? (
+                <button
+                  type="button"
+                  onClick={() => setBriefingClosed(false)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#2ecc71]/40 bg-[#0e1512]/85 px-3 text-[11px] font-medium text-[#86efac] backdrop-blur-md hover:text-white cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  AI Daily Briefing
+                </button>
+              ) : (
+                <AIBriefingCard variant="compact" className="w-full" onClose={() => setBriefingClosed(true)} />
+              )}
             </div>
           </div>
         )}
@@ -573,7 +619,9 @@ function KitchenHomeInner() {
         {!tourActive && (
           <section
             aria-label="Live Kitchen Metrics"
-            className="pointer-events-none absolute bottom-4 left-4 right-4 z-20"
+            className={`pointer-events-none absolute left-4 right-4 z-20 ${
+              viewMode === "real" ? "bottom-3" : "bottom-4"
+            }`}
           >
             <div className="pointer-events-auto mx-auto grid max-w-6xl grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-4">
               <MetricCard
