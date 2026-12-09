@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { AlertCircle, Loader2, Sparkles, TrendingUp } from "lucide-react";
+import { Loader2, Sparkles, TrendingUp } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
@@ -205,18 +205,6 @@ function ForecastingContent() {
         />
       ) : (
         <>
-          {latest.insufficient_data && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/35 bg-amber-500/12 p-4 text-xs text-amber-200">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <div>
-                <div className="font-semibold">Insufficient Historical Data Warning</div>
-                <p className="mt-0.5">
-                  Fewer than 14 unique service days were available in PostgreSQL. Predictions below carry wider uncertainty until more daily meal sales are logged.
-                </p>
-              </div>
-            </div>
-          )}
-
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="lg:col-span-8">
               <CardHeader>

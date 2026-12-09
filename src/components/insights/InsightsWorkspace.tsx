@@ -127,9 +127,7 @@ function InsightsInner({ activeTab }: { activeTab: InsightTab }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Analysis failed");
       setBanner(
-        `Generated ${json.recommendationsCreated} recommendations and detected ${json.anomaliesDetected} anomalies.${
-          json.warnings?.length ? ` Notes: ${json.warnings.join(" | ")}` : ""
-        }`
+        `Generated ${json.recommendationsCreated} recommendations and detected ${json.anomaliesDetected} anomalies.`
       );
       await loadData();
     } catch (err) {

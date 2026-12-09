@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
         aiSummary = mlRes.insufficient_data
           ? "Insufficient historical meal data for high-confidence ML forecasting. Continue recording daily meal counts."
           : mlRes.model_name.startsWith("xgboost")
-            ? "XGBoost demand forecast completed. Configure GEMINI_API_KEY to generate natural-language management summaries."
+            ? "Demand forecast completed based on your historical meal sales."
             : "Demand forecast completed with the built-in seasonal model (day-of-week pattern and recent trend).";
       }
 
