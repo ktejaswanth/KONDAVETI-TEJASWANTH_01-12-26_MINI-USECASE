@@ -15,12 +15,12 @@ export default function HelpPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-emerald-600" />
+              <BookOpen className="h-4 w-4 text-[#2ecc71]" />
               Daily Kitchen Workflow
             </CardTitle>
             <CardDescription>How TrayTrack connects operations to AI intelligence</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+          <CardContent className="space-y-2.5 text-xs text-slate-300 leading-relaxed">
             <p>
               <strong>1. Menu & Ingredients:</strong> Define ingredients with unit costs and safety stock, then link them to menu items to unlock recipe-level cost per serving.
             </p>
@@ -39,12 +39,12 @@ export default function HelpPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <ShieldCheck className="h-4 w-4 text-[#2ecc71]" />
               Security & AI Honesty Principles
             </CardTitle>
             <CardDescription>Built for multi-tenant production safety</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+          <CardContent className="space-y-2.5 text-xs text-slate-300 leading-relaxed">
             <p>
               <strong>Tenant Isolation:</strong> Every database table enforces Supabase PostgreSQL Row-Level Security (RLS) scoped by <code>restaurant_members</code>.
             </p>

@@ -193,7 +193,7 @@ function InventoryContent() {
   return (
     <div className="space-y-6">
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-[#1e1b4b]">
+        <div className="rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/12 p-3 text-xs text-[#86efac]">
           {notice}
         </div>
       )}
@@ -209,10 +209,11 @@ function InventoryContent() {
           <CardContent>
             <form onSubmit={handleAdjust} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Ingredient
                 </label>
                 <Select
+                  data-tour="inventory.ingredient"
                   value={ingredientId}
                   onChange={(e) => setIngredientId(e.target.value)}
                 >
@@ -225,7 +226,7 @@ function InventoryContent() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
                     New On-Hand Qty
                   </label>
                   <Input
@@ -233,15 +234,16 @@ function InventoryContent() {
                     step="0.01"
                     min="0"
                     required
+                    data-tour="inventory.newQuantity"
                     value={newQuantity}
                     onChange={(e) => setNewQuantity(e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
                     Reason
                   </label>
-                  <Select value={reason} onChange={(e) => setReason(e.target.value)}>
+                  <Select data-tour="inventory.reason" value={reason} onChange={(e) => setReason(e.target.value)}>
                     <option value="received_stock">Received Stock</option>
                     <option value="recount">Physical Recount</option>
                     <option value="spoilage">Spoilage</option>
@@ -252,10 +254,11 @@ function InventoryContent() {
               </div>
               <Input
                 placeholder="Notes (invoice #, storage bin...)"
+                data-tour="inventory.notes"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
-              <Button type="submit" disabled={saving || rows.length === 0} className="w-full">
+              <Button type="submit" disabled={saving || rows.length === 0} className="w-full" data-tour="inventory.submit">
                 {saving ? "Updating..." : "Apply Stock Adjustment"}
               </Button>
             </form>
@@ -305,7 +308,7 @@ function InventoryContent() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
+                    <tr className="border-b border-white/10 text-xs text-slate-400">
                       <th className="py-2 pr-3">Ingredient</th>
                       <th className="py-2 pr-3">On Hand / Incoming</th>
                       <th className="py-2 pr-3">Expected Usage</th>
@@ -315,13 +318,13 @@ function InventoryContent() {
                       <th className="py-2"></th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e2e8f0]">
+                  <tbody className="divide-y divide-white/10">
                     {rows.map((r) => (
                       <tr key={r.id}>
                         <td className="py-2.5 pr-3">
-                          <div className="font-medium text-slate-900">{r.ingredient.name}</div>
+                          <div className="font-medium text-white">{r.ingredient.name}</div>
                           {r.expiryDays !== null && r.expiryDays <= 5 && (
-                            <div className="text-[11px] text-amber-700">
+                            <div className="text-[11px] text-amber-400">
                               Expires in {r.expiryDays}d ({r.nearest_expiry_date})
                             </div>
                           )}
@@ -331,7 +334,7 @@ function InventoryContent() {
                             {formatNumber(r.quantity_on_hand, 2)} {r.ingredient.unit}
                           </div>
                           {r.incoming_order_quantity > 0 && (
-                            <div className="text-[11px] text-emerald-700">
+                            <div className="text-[11px] text-[#2ecc71]">
                               +{formatNumber(r.incoming_order_quantity, 2)} incoming
                             </div>
                           )}
@@ -344,7 +347,7 @@ function InventoryContent() {
                             ? `${r.prediction.daysRemaining}d`
                             : "—"}
                         </td>
-                        <td className="py-2.5 pr-3 tabular-nums font-semibold text-[#1e1b4b]">
+                        <td className="py-2.5 pr-3 tabular-nums font-semibold text-[#86efac]">
                           {r.prediction.suggestedReplenishment > 0
                             ? `${formatNumber(r.prediction.suggestedReplenishment, 2)} ${r.ingredient.unit} (${formatCurrency(r.prediction.estimatedOrderCost, activeRestaurant?.currency)})`
                             : "0"}
@@ -372,7 +375,7 @@ function InventoryContent() {
                               setIncomingQty(String(r.incoming_order_quantity || 0));
                               setExpiryDate(r.nearest_expiry_date || "");
                             }}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
                             title="Edit incoming PO & expiry date"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -389,24 +392,24 @@ function InventoryContent() {
       </div>
 
       {riskAnalysis && (
-        <Card className="border-emerald-200 bg-emerald-50/30">
+        <Card className="border-[#2ecc71]/35 bg-[#102218]/60">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[#1e1b4b]">
-              <Sparkles className="h-4 w-4 text-emerald-600" />
+            <CardTitle className="flex items-center gap-2 text-white">
+              <Sparkles className="h-4 w-4 text-[#2ecc71]" />
               Gemini Inventory Risk & Menu Dependency Analysis
             </CardTitle>
             <CardDescription>{riskAnalysis.summary}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-2">
             {riskAnalysis.atRiskItems.map((item, idx) => (
-              <div key={idx} className="rounded-lg border border-[#e2e8f0] bg-white p-3.5 text-xs space-y-1.5">
-                <div className="font-semibold text-slate-900">{item.ingredientName}</div>
-                <p className="text-slate-600">{item.whyAtRisk}</p>
-                <div className="text-slate-700">
+              <div key={idx} className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5 text-xs space-y-1.5">
+                <div className="font-semibold text-white">{item.ingredientName}</div>
+                <p className="text-slate-300">{item.whyAtRisk}</p>
+                <div className="text-slate-200">
                   <strong>Dependent dishes:</strong>{" "}
                   {item.dependentDishes.length > 0 ? item.dependentDishes.join(", ") : "General"}
                 </div>
-                <div className="text-amber-800">
+                <div className="text-amber-300">
                   <strong>Operational impact:</strong> {item.operationalImpact}
                 </div>
               </div>
@@ -421,13 +424,13 @@ function InventoryContent() {
         </CardHeader>
         <CardContent>
           {transactions.length === 0 ? (
-            <p className="text-xs text-slate-500">No inventory movements recorded yet.</p>
+            <p className="text-xs text-slate-400">No inventory movements recorded yet.</p>
           ) : (
-            <div className="divide-y divide-[#e2e8f0]">
+            <div className="divide-y divide-white/10">
               {transactions.slice(0, 12).map((tx) => (
                 <div key={tx.id} className="flex items-center justify-between py-2 text-xs">
                   <div>
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium text-white">
                       {tx.ingredients?.name || "Ingredient"}
                     </span>{" "}
                     <Badge variant="outline" className="ml-1">
@@ -437,13 +440,13 @@ function InventoryContent() {
                   <div className="flex items-center gap-4 tabular-nums">
                     <span
                       className={
-                        tx.quantity_delta >= 0 ? "text-emerald-700 font-medium" : "text-red-700"
+                        tx.quantity_delta >= 0 ? "text-[#2ecc71] font-medium" : "text-red-400"
                       }
                     >
                       {tx.quantity_delta >= 0 ? "+" : ""}
                       {tx.quantity_delta} {tx.ingredients?.unit}
                     </span>
-                    <span className="text-slate-500">{formatDateTime(tx.created_at)}</span>
+                    <span className="text-slate-400">{formatDateTime(tx.created_at)}</span>
                   </div>
                 </div>
               ))}
@@ -453,7 +456,7 @@ function InventoryContent() {
       </Card>
 
       {metaRow && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-sm">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Update {metaRow.ingredient.name}</CardTitle>
@@ -464,7 +467,7 @@ function InventoryContent() {
             <CardContent>
               <form onSubmit={handleSaveMeta} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
                     Incoming Order Quantity ({metaRow.ingredient.unit})
                   </label>
                   <Input
@@ -476,7 +479,7 @@ function InventoryContent() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
                     Nearest Expiry Date
                   </label>
                   <Input

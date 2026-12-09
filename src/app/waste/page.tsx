@@ -214,7 +214,7 @@ function WasteContent() {
       accessorKey: "recorded_at",
       header: "Timestamp",
       cell: ({ row }) => (
-        <span className="text-xs text-slate-600">{formatDateTime(row.original.recorded_at)}</span>
+        <span className="text-xs text-slate-400">{formatDateTime(row.original.recorded_at)}</span>
       ),
     },
     {
@@ -228,7 +228,7 @@ function WasteContent() {
       id: "item",
       header: "Dish / Ingredient",
       cell: ({ row }) => (
-        <span className="text-sm font-medium text-slate-900">
+        <span className="text-sm font-medium text-white">
           {row.original.menu_items?.name || row.original.ingredients?.name || "General Kitchen"}
         </span>
       ),
@@ -246,7 +246,7 @@ function WasteContent() {
       accessorKey: "estimated_cost",
       header: "Cost Loss",
       cell: ({ row }) => (
-        <span className="text-red-700 font-medium tabular-nums">
+        <span className="text-red-400 font-medium tabular-nums">
           {formatCurrency(Number(row.original.estimated_cost), activeRestaurant?.currency)}
         </span>
       ),
@@ -268,7 +268,7 @@ function WasteContent() {
           <button
             type="button"
             onClick={() => openEdit(row.original)}
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
             title="Edit waste record"
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -276,7 +276,7 @@ function WasteContent() {
           <button
             type="button"
             onClick={() => setDeleteTarget(row.original)}
-            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+            className="rounded p-1 text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
             title="Archive waste record"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -298,8 +298,8 @@ function WasteContent() {
         <CardContent>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3.5">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Category</label>
-              <Select {...form.register("wasteCategory")}>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Category</label>
+              <Select data-tour="waste.category" {...form.register("wasteCategory")}>
                 <option value="plate_leftover">Plate Leftover</option>
                 <option value="prep_trim">Prep Trim</option>
                 <option value="overproduction">Overproduction</option>
@@ -310,10 +310,10 @@ function WasteContent() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-slate-300">
                 Menu Item (optional)
               </label>
-              <Select {...form.register("menuItemId")}>
+              <Select data-tour="waste.dish" {...form.register("menuItemId")}>
                 <option value="">None / General</option>
                 {menuItems.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -324,7 +324,7 @@ function WasteContent() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-slate-300">
                 Ingredient (optional)
               </label>
               <Select {...form.register("ingredientId")}>
@@ -339,28 +339,30 @@ function WasteContent() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Weight (kg)
                 </label>
                 <Input
                   type="number"
                   step="0.01"
+                  data-tour="waste.kg"
                   {...form.register("quantityWastedKg", { valueAsNumber: true })}
                 />
                 {form.formState.errors.quantityWastedKg && (
-                  <p className="mt-1 text-[11px] text-red-600">
+                  <p className="mt-1 text-[11px] text-red-400">
                     {form.formState.errors.quantityWastedKg.message}
                   </p>
                 )}
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Cost Override ({activeRestaurant?.currency || "USD"})
                 </label>
                 <Input
                   type="number"
                   step="0.01"
                   placeholder="Auto if ingredient"
+                  data-tour="waste.cost"
                   {...form.register("estimatedCost", {
                     setValueAs: (v) => (v === "" ? undefined : Number(v)),
                   })}
@@ -369,8 +371,8 @@ function WasteContent() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Meal Period</label>
-              <Select {...form.register("mealPeriod")}>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Meal Period</label>
+              <Select data-tour="waste.meal" {...form.register("mealPeriod")}>
                 <option value="breakfast">Breakfast</option>
                 <option value="lunch">Lunch</option>
                 <option value="dinner">Dinner</option>
@@ -379,15 +381,16 @@ function WasteContent() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Notes</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Notes</label>
               <Textarea
                 rows={2}
                 placeholder="Context or station observation..."
+                data-tour="waste.notes"
                 {...form.register("reasonNotes")}
               />
             </div>
 
-            <Button type="submit" disabled={submitting} className="w-full">
+            <Button type="submit" disabled={submitting} className="w-full" data-tour="waste.submit">
               <Plus className="h-4 w-4" />
               {submitting ? "Saving..." : "Record Waste Entry"}
             </Button>
@@ -437,7 +440,7 @@ function WasteContent() {
 
       {/* Edit Modal */}
       {editingRow && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-md">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Edit Waste Record</CardTitle>
@@ -448,7 +451,7 @@ function WasteContent() {
             <CardContent>
               <form onSubmit={handleSaveEdit} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Category</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">Category</label>
                   <Select value={editCategory} onChange={(e) => setEditCategory(e.target.value)}>
                     <option value="plate_leftover">Plate Leftover</option>
                     <option value="prep_trim">Prep Trim</option>
@@ -460,7 +463,7 @@ function WasteContent() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Weight (kg)</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">Weight (kg)</label>
                     <Input
                       type="number"
                       step="0.01"
@@ -470,7 +473,7 @@ function WasteContent() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Cost Loss</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">Cost Loss</label>
                     <Input
                       type="number"
                       step="0.01"
@@ -481,7 +484,7 @@ function WasteContent() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Notes</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">Notes</label>
                   <Textarea
                     rows={2}
                     value={editNotes}
@@ -504,7 +507,7 @@ function WasteContent() {
 
       {/* Delete Confirmation */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-sm">
             <CardHeader>
               <CardTitle>Archive Waste Record?</CardTitle>

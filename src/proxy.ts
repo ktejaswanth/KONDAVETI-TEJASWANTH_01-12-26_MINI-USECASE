@@ -32,9 +32,11 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request });
 
-  const isProtected = PROTECTED_PREFIXES.some((prefix) =>
-    request.nextUrl.pathname.startsWith(prefix)
-  );
+  const pathname = request.nextUrl.pathname;
+  // The smart-kitchen home ("/") shows live restaurant data, so it requires a session too.
+  const isProtected =
+    pathname === "/" || PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const isAuthPage = pathname === "/login" || pathname === "/register";
 
   // If Supabase is not configured yet, let pages load so they can show clear setup state
   if (!supabaseUrl || !supabaseAnonKey) {
@@ -62,8 +64,13 @@ export async function proxy(request: NextRequest) {
 
   if (isProtected && !user) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", request.nextUrl.pathname);
+    if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Already signed in: skip the login/register screens and go straight to the kitchen
+  if (isAuthPage && user) {
+    return NextResponse.redirect(new URL("/", request.url));
   }
 
   return response;

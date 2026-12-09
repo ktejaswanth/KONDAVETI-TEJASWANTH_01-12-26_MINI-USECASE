@@ -2,8 +2,9 @@
 /* eslint-disable @next/next/no-img-element */
 
 import * as React from "react";
-import { Camera, CheckCircle2, Info, Loader2, Upload } from "lucide-react";
+import { Camera, CheckCircle2, Loader2, Smartphone, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { CameraCapture } from "@/components/vision/CameraCapture";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,10 @@ function AiVisionContent() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [dragActive, setDragActive] = React.useState(false);
+  const [cameraOpen, setCameraOpen] = React.useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(null);
+  const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const phoneCameraRef = React.useRef<HTMLInputElement>(null);
 
   // Staff manual verification form state
   const [verifiedWeightKg, setVerifiedWeightKg] = React.useState("0.45");
@@ -89,7 +94,10 @@ function AiVisionContent() {
   function handleFileSelect(file: File | null) {
     if (!file) return;
     setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
+    setPreviewUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return URL.createObjectURL(file);
+    });
     setError(null);
   }
 
@@ -128,6 +136,27 @@ function AiVisionContent() {
     }
   }
 
+  async function handleDeleteScan(id: string) {
+    if (!activeRestaurant) return;
+    setDeletingId(id);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/v1/ai/vision/analyze?id=${encodeURIComponent(id)}&restaurantId=${activeRestaurant.id}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Could not delete the scan");
+      setImages((prev) => prev.filter((img) => img.id !== id));
+      setActiveImage((prev) => (prev?.id === id ? null : prev));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the scan");
+    } finally {
+      setDeletingId(null);
+      setConfirmDeleteId(null);
+    }
+  }
+
   async function handleVerifySave(e: React.FormEvent) {
     e.preventDefault();
     if (!activeRestaurant || !activeImage) return;
@@ -160,16 +189,49 @@ function AiVisionContent() {
 
   return (
     <div className="space-y-6">
+      <CameraCapture
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={(file) => handleFileSelect(file)}
+      />
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Upload Panel */}
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle>Upload Leftover Plate / Tray Image</CardTitle>
+            <CardTitle>Capture or Upload a Leftover Plate / Tray</CardTitle>
             <CardDescription>
-              Analyzed by YOLO + OpenCV segmentation and Gemini visual classification (JPEG, PNG, WebP up to 10 MB)
+              Take a photo with your camera or upload one. Analyzed by YOLO + OpenCV segmentation and Gemini visual classification (JPEG, PNG, WebP up to 10 MB)
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button type="button" onClick={() => setCameraOpen(true)} className="w-full">
+                <Camera className="h-4 w-4" />
+                Take Photo
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => phoneCameraRef.current?.click()}
+                className="w-full"
+              >
+                <Smartphone className="h-4 w-4" />
+                Phone camera / file
+              </Button>
+              {/* On phones this opens the native camera app directly */}
+              <input
+                ref={phoneCameraRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  handleFileSelect(e.target.files?.[0] || null);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -183,8 +245,8 @@ function AiVisionContent() {
               }}
               className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
                 dragActive
-                  ? "border-emerald-600 bg-emerald-50/60"
-                  : "border-[#cbd5ce] bg-[#f8fafc]"
+                  ? "border-[#2ecc71] bg-[#2ecc71]/12"
+                  : "border-white/15 bg-white/[0.03]"
               }`}
             >
               {previewUrl ? (
@@ -194,27 +256,29 @@ function AiVisionContent() {
                   className="mb-3 max-h-48 rounded-lg object-contain"
                 />
               ) : (
-                <Upload className="mb-2 h-8 w-8 text-emerald-600" />
+                <Upload className="mb-2 h-8 w-8 text-[#2ecc71]" />
               )}
-              <p className="text-xs font-medium text-slate-700">
-                Drag and drop a plate photo here, or browse
+              <p className="text-xs font-medium text-slate-300">
+                {previewUrl ? "Photo ready — analyze it below, or replace it" : "Drag and drop a plate photo here, or browse"}
               </p>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
+                data-tour="vision.file"
                 onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
-                className="mt-3 text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#1e1b4b] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-[#312e81]"
+                className="mt-3 text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#2ecc71] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#051a0d] hover:file:bg-[#3ee082]"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-slate-300">
                 Calibrated Full-Tray Reference Weight in grams (optional)
               </label>
               <Input
                 type="number"
                 min="1"
                 placeholder="Leave blank if uncalibrated (returns null weight)"
+                data-tour="vision.grams"
                 value={calibratedGrams}
                 onChange={(e) => setCalibratedGrams(e.target.value)}
               />
@@ -226,6 +290,7 @@ function AiVisionContent() {
               onClick={handleAnalyze}
               disabled={!selectedFile || analyzing}
               className="w-full"
+              data-tour="vision.submit"
             >
               {analyzing ? (
                 <>
@@ -268,56 +333,56 @@ function AiVisionContent() {
                       <img
                         src={activeImage.originalUrl}
                         alt="Original"
-                        className="h-44 w-full rounded-lg border border-[#e2e8f0] object-cover"
+                        className="h-44 w-full rounded-lg border border-white/10 object-cover"
                       />
                     ) : (
-                      <div className="flex h-44 items-center justify-center rounded-lg border bg-slate-50 text-xs text-slate-400">
+                      <div className="flex h-44 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-xs text-slate-400">
                         Preview unavailable
                       </div>
                     )}
                   </div>
                   <div>
-                    <div className="mb-1 text-[11px] font-medium text-slate-500">
+                    <div className="mb-1 text-[11px] font-medium text-slate-400">
                       YOLO / OpenCV Annotated Overlay
                     </div>
                     {activeImage.annotatedUrl ? (
                       <img
                         src={activeImage.annotatedUrl}
                         alt="Annotated"
-                        className="h-44 w-full rounded-lg border border-emerald-200 object-cover"
+                        className="h-44 w-full rounded-lg border border-[#2ecc71]/40 object-cover"
                       />
                     ) : (
-                      <div className="flex h-44 items-center justify-center rounded-lg border bg-slate-50 text-xs text-slate-400">
+                      <div className="flex h-44 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-xs text-slate-400">
                         No OpenCV annotation available
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl bg-white/[0.04] p-3 border border-white/10">
                   <div>
-                    <div className="text-[11px] text-slate-500">Food Category</div>
-                    <div className="text-sm font-semibold text-slate-900">
+                    <div className="text-[11px] text-slate-400">Food Category</div>
+                    <div className="text-sm font-semibold text-white">
                       {activeImage.food_category || "—"}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Est. Leftover %</div>
-                    <div className="text-sm font-semibold text-slate-900 tabular-nums">
+                    <div className="text-[11px] text-slate-400">Est. Leftover %</div>
+                    <div className="text-sm font-semibold text-white tabular-nums">
                       {activeImage.estimated_leftover_percentage ?? "—"}%
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Est. Weight</div>
-                    <div className="text-sm font-semibold text-slate-900 tabular-nums">
+                    <div className="text-[11px] text-slate-400">Est. Weight</div>
+                    <div className="text-sm font-semibold text-white tabular-nums">
                       {activeImage.estimated_weight_grams !== null
                         ? `${activeImage.estimated_weight_grams} g`
-                        : "Uncalibrated (null)"}
+                        : "—"}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Confidence</div>
-                    <div className="text-sm font-semibold text-emerald-700 tabular-nums">
+                    <div className="text-[11px] text-slate-400">Confidence</div>
+                    <div className="text-sm font-semibold text-[#2ecc71] tabular-nums">
                       {activeImage.confidence_score !== null
                         ? `${Math.round(activeImage.confidence_score * 100)}%`
                         : "—"}
@@ -325,29 +390,17 @@ function AiVisionContent() {
                   </div>
                 </div>
 
-                {activeImage.uncertainty_notes && (
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                    <Info className="h-4 w-4 shrink-0 mt-0.5" />
-                    <div>
-                      <div className="font-semibold">
-                        Method: {activeImage.detection_method || "vision"}
-                      </div>
-                      <p className="mt-0.5">{activeImage.uncertainty_notes}</p>
-                    </div>
-                  </div>
-                )}
-
                 {activeImage.requires_human_verification ? (
                   <form
                     onSubmit={handleVerifySave}
-                    className="space-y-3 rounded-lg border border-[#cbd5e1] p-4 bg-white"
+                    className="space-y-3 rounded-xl border border-white/15 p-4 bg-white/[0.03]"
                   >
-                    <div className="text-xs font-semibold text-[#1e1b4b]">
+                    <div className="text-xs font-semibold text-[#86efac]">
                       Staff Verification & Manual Correction
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                        <label className="mb-1 block text-xs font-medium text-slate-300">
                           Verified Weight (kg)
                         </label>
                         <Input
@@ -359,7 +412,7 @@ function AiVisionContent() {
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                        <label className="mb-1 block text-xs font-medium text-slate-300">
                           Waste Category
                         </label>
                         <Select
@@ -373,7 +426,7 @@ function AiVisionContent() {
                         </Select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                        <label className="mb-1 block text-xs font-medium text-slate-300">
                           Menu Item
                         </label>
                         <Select
@@ -389,7 +442,7 @@ function AiVisionContent() {
                         </Select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-700">
+                        <label className="mb-1 block text-xs font-medium text-slate-300">
                           Estimated Cost ({activeRestaurant?.currency || "USD"})
                         </label>
                         <Input
@@ -420,7 +473,7 @@ function AiVisionContent() {
                 )}
 
                 {verifyMsg && (
-                  <p className="text-xs font-medium text-emerald-700">{verifyMsg}</p>
+                  <p className="text-xs font-medium text-[#86efac]">{verifyMsg}</p>
                 )}
               </div>
             )}
@@ -446,11 +499,11 @@ function AiVisionContent() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {images.map((img) => (
+                <div key={img.id} className="relative">
                 <button
-                  key={img.id}
                   type="button"
                   onClick={() => setActiveImage(img)}
-                  className="text-left rounded-xl border border-[#e2e8f0] p-3 hover:border-emerald-500 transition-colors cursor-pointer bg-white"
+                  className="w-full text-left rounded-xl border border-white/10 p-3 hover:border-[#2ecc71]/55 transition-colors cursor-pointer bg-white/[0.03]"
                 >
                   {img.annotatedUrl || img.originalUrl ? (
                     <img
@@ -460,18 +513,51 @@ function AiVisionContent() {
                     />
                   ) : null}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900 truncate">
+                    <span className="text-xs font-semibold text-white truncate">
                       {img.food_category || img.original_filename}
                     </span>
                     <Badge variant={img.requires_human_verification ? "warning" : "success"}>
                       {img.requires_human_verification ? "Verify" : "Saved"}
                     </Badge>
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500">
+                  <div className="mt-1 text-[11px] text-slate-400">
                     Leftover: {img.estimated_leftover_percentage ?? "—"}% •{" "}
                     {formatDateTime(img.created_at)}
                   </div>
                 </button>
+                {confirmDeleteId === img.id ? (
+                  <div className="absolute inset-x-3 top-3 space-y-2 rounded-lg border border-red-400/40 bg-[#1a0d0d]/95 px-2.5 py-2 text-[11px] text-red-100 shadow-lg">
+                    <div>Delete this scan and its photo? This can&apos;t be undone.</div>
+                    <span className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded-md border border-white/15 px-2 py-0.5 text-slate-200 hover:bg-white/10 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteScan(img.id)}
+                        disabled={deletingId === img.id}
+                        className="rounded-md bg-red-600/90 px-2 py-0.5 font-semibold text-white hover:bg-red-500 disabled:opacity-60 cursor-pointer"
+                      >
+                        {deletingId === img.id ? "Deleting…" : "Delete"}
+                      </button>
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(img.id)}
+                    aria-label={`Delete scan ${img.food_category || img.original_filename}`}
+                    title="Delete scan"
+                    className="absolute right-5 top-5 rounded-lg border border-white/15 bg-black/60 p-1.5 text-slate-200 backdrop-blur hover:border-red-400/60 hover:text-red-300 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                </div>
               ))}
             </div>
           )}

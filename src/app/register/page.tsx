@@ -2,19 +2,20 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { MailCheck, RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LanguagePicker } from "@/components/ui/language-picker";
+import { getStoredLanguage, requestTourOnLogin, storeLanguage, type AppLanguage } from "@/lib/i18n/languages";
 import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [language, setLanguage] = React.useState<AppLanguage>(() => getStoredLanguage() ?? "en");
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [verificationSent, setVerificationSent] = React.useState(false);
@@ -32,19 +33,20 @@ export default function RegisterPage() {
     setResendNotice(null);
     try {
       const supabase = createClient();
-      const emailRedirectTo = `${window.location.origin}/auth/callback?next=/dashboard`;
+      const emailRedirectTo = `${window.location.origin}/auth/callback?next=/`;
       const { data, error: signUpErr } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          data: { full_name: fullName },
+          data: { full_name: fullName, preferred_language: language },
           emailRedirectTo,
         },
       });
       if (signUpErr) throw signUpErr;
+      storeLanguage(language);
+      requestTourOnLogin();
       if (data.session) {
-        router.push("/dashboard");
-        router.refresh();
+        window.location.replace("/");
       } else {
         setVerificationSent(true);
       }
@@ -66,7 +68,7 @@ export default function RegisterPage() {
         type: "signup",
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
         },
       });
       if (resendErr) throw resendErr;
@@ -80,18 +82,20 @@ export default function RegisterPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-[#1e1b4b] bg-cover bg-center px-4 py-12"
+      className="relative flex min-h-screen items-center justify-center bg-[#080c0a] bg-cover bg-center px-4 py-12"
       style={{ backgroundImage: "url('/images/login-wallpaper.jpg')" }}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[#0f0d2e]/45 backdrop-blur-[2px]"
+        className="pointer-events-none absolute inset-0 bg-[#070b09]/80 backdrop-blur-[4px]"
         aria-hidden="true"
       />
-      <Card className="relative z-10 w-full max-w-md border-white/40 bg-white/95 backdrop-blur-md shadow-2xl">
+      <Card className="relative z-10 w-full max-w-md border-white/15 bg-[#0c1410]/90 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.7)]">
         <CardHeader className="space-y-2 text-center items-center">
           <Link href="/" className="flex items-center gap-2">
             <BrandLogo className="h-9 w-9" />
-            <span className="text-lg font-bold text-[#1e1b4b]">TrayTrack</span>
+            <span className="text-lg font-bold text-white">
+              Tray<span className="text-[#2ecc71]">Track</span>
+            </span>
           </Link>
           <CardTitle className="text-xl">
             {verificationSent ? "Verify your email address" : "Create your account"}
@@ -105,13 +109,13 @@ export default function RegisterPage() {
         <CardContent>
           {verificationSent ? (
             <div className="space-y-4 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-[#1e1b4b]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#2ecc71]/35 bg-[#2ecc71]/15 text-[#2ecc71]">
                 <MailCheck className="h-6 w-6" />
               </div>
-              <div className="space-y-1.5 text-xs text-slate-600 leading-relaxed">
+              <div className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
                 <p>
                   We have sent an official verification email to{" "}
-                  <strong className="text-slate-900">{email}</strong>.
+                  <strong className="text-white">{email}</strong>.
                 </p>
                 <p>
                   Please open the message from TrayTrack and select{" "}
@@ -120,11 +124,11 @@ export default function RegisterPage() {
                 </p>
               </div>
               {resendNotice && (
-                <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">
+                <p className="rounded-xl border border-[#2ecc71]/35 bg-[#2ecc71]/12 p-2.5 text-xs text-[#86efac]">
                   {resendNotice}
                 </p>
               )}
-              {error && <p className="text-xs text-red-600">{error}</p>}
+              {error && <p className="text-xs text-red-400">{error}</p>}
               <div className="space-y-2 pt-2">
                 <Button
                   type="button"
@@ -146,7 +150,7 @@ export default function RegisterPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Full Name
                 </label>
                 <Input
@@ -157,7 +161,7 @@ export default function RegisterPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Work Email
                 </label>
                 <Input
@@ -169,7 +173,7 @@ export default function RegisterPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
                   Password (min 8 characters)
                 </label>
                 <Input
@@ -180,15 +184,16 @@ export default function RegisterPage() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
-              {error && <p className="text-xs text-red-600">{error}</p>}
+              <LanguagePicker value={language} onChange={setLanguage} />
+              {error && <p className="text-xs text-red-400">{error}</p>}
               <Button type="submit" disabled={loading} className="w-full">
                 {loading ? "Creating account..." : "Create Account"}
               </Button>
             </form>
           )}
-          <p className="mt-5 text-center text-xs text-slate-500">
+          <p className="mt-5 text-center text-xs text-slate-400">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-[#1e1b4b] hover:underline">
+            <Link href="/login" className="font-medium text-[#2ecc71] hover:underline">
               Sign in
             </Link>
           </p>

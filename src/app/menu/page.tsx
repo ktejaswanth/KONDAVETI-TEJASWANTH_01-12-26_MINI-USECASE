@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDataChangedRefresh } from "@/lib/hooks/useRestaurantRealtime";
 import { Pencil, Plus, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
@@ -109,6 +110,8 @@ function MenuContent() {
       cancelled = true;
     };
   }, [loadData]);
+
+  useDataChangedRefresh(loadData);
 
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault();
@@ -247,7 +250,7 @@ function MenuContent() {
               </Button>
             </form>
 
-            <form onSubmit={handleAddMenuItem} className="space-y-3 border-t border-[#e2e8f0] pt-3">
+            <form onSubmit={handleAddMenuItem} className="space-y-3 border-t border-white/10 pt-3">
               <div className="grid grid-cols-3 gap-2">
                 <Input
                   required
@@ -309,6 +312,7 @@ function MenuContent() {
               <div className="grid grid-cols-2 gap-3">
                 <Select
                   required
+                  data-tour="menu.dish"
                   value={mealMenuId}
                   onChange={(e) => setMealMenuId(e.target.value)}
                 >
@@ -322,33 +326,36 @@ function MenuContent() {
                 <Input
                   type="date"
                   required
+                  data-tour="menu.date"
                   value={serviceDate}
                   onChange={(e) => setServiceDate(e.target.value)}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-[11px] text-slate-500">Prepared</label>
+                  <label className="mb-1 block text-[11px] text-slate-400">Prepared</label>
                   <Input
                     type="number"
                     min="0"
                     required
+                    data-tour="menu.prepared"
                     value={qtyPrepared}
                     onChange={(e) => setQtyPrepared(e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-slate-500">Sold / Served</label>
+                  <label className="mb-1 block text-[11px] text-slate-400">Sold / Served</label>
                   <Input
                     type="number"
                     min="0"
                     required
+                    data-tour="menu.sold"
                     value={qtySold}
                     onChange={(e) => setQtySold(e.target.value)}
                   />
                 </div>
               </div>
-              <Button type="submit" variant="emerald" size="sm">
+              <Button type="submit" variant="emerald" size="sm" data-tour="menu.submit">
                 <Plus className="h-4 w-4" />
                 Record Service Counts
               </Button>
@@ -376,7 +383,7 @@ function MenuContent() {
             <CardContent className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
+                  <tr className="border-b border-white/10 text-xs text-slate-400">
                     <th className="py-2 pr-3">Dish</th>
                     <th className="py-2 pr-3">Price</th>
                     <th className="py-2 pr-3">Recipe Cost</th>
@@ -384,12 +391,12 @@ function MenuContent() {
                     <th className="py-2"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e2e8f0]">
+                <tbody className="divide-y divide-white/10">
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td className="py-2.5 pr-3">
-                        <div className="font-medium text-slate-900">{item.name}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="font-medium text-white">{item.name}</div>
+                        <div className="text-[11px] text-slate-400">
                           {item.menu_categories?.name || "Uncategorized"} •{" "}
                           {item.menu_item_ingredients?.length || 0} ingredients
                         </div>
@@ -410,7 +417,7 @@ function MenuContent() {
                           <button
                             type="button"
                             onClick={() => openEdit(item)}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
                             title="Edit menu item & recipe"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -418,7 +425,7 @@ function MenuContent() {
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(item)}
-                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                            className="rounded p-1 text-slate-400 hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
                             title="Remove menu item"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -436,18 +443,18 @@ function MenuContent() {
             <CardHeader>
               <CardTitle>Recent Daily Meal Logs</CardTitle>
             </CardHeader>
-            <CardContent className="max-h-80 overflow-y-auto divide-y divide-[#e2e8f0]">
+            <CardContent className="max-h-80 overflow-y-auto divide-y divide-white/10">
               {recentMeals.slice(0, 15).map((m) => (
                 <div key={m.id} className="flex items-center justify-between py-2 text-xs">
                   <div>
-                    <div className="font-medium text-slate-900">{m.menu_items?.name}</div>
-                    <div className="text-slate-500">{m.service_date}</div>
+                    <div className="font-medium text-white">{m.menu_items?.name}</div>
+                    <div className="text-slate-400">{m.service_date}</div>
                   </div>
                   <div className="text-right tabular-nums">
                     <div>
                       Sold {m.quantity_sold} / Prep {m.quantity_prepared}
                     </div>
-                    <div className="text-emerald-700 font-medium">
+                    <div className="text-[#2ecc71] font-medium">
                       {formatCurrency(m.revenue_total, activeRestaurant?.currency)}
                     </div>
                   </div>
@@ -460,7 +467,7 @@ function MenuContent() {
 
       {/* Edit Menu Item & Multi-Ingredient Recipe Modal */}
       {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Edit Dish & Recipe</CardTitle>
@@ -472,7 +479,7 @@ function MenuContent() {
               <form onSubmit={handleSaveEdit} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Name</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">Name</label>
                     <Input
                       required
                       value={editName}
@@ -480,7 +487,7 @@ function MenuContent() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Price</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-300">Price</label>
                     <Input
                       type="number"
                       step="0.01"
@@ -493,7 +500,7 @@ function MenuContent() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-700">
+                    <span className="text-xs font-semibold text-slate-300">
                       Recipe Ingredients (per serving)
                     </span>
                     <Button
@@ -580,7 +587,7 @@ function MenuContent() {
       )}
 
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <Card className="w-full max-w-sm">
             <CardHeader>
               <CardTitle>Archive Menu Item?</CardTitle>

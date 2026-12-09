@@ -15,3 +15,6 @@ next-env.d.ts
 *.db-wal
 *.db-shm
 .traytrack_jobs.db*
+
+# Owner voice recordings used to train the cloned narration voice (private)
+voice-samples/

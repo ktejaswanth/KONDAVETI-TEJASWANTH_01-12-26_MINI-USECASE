@@ -166,11 +166,13 @@ function PrepPlannerContent() {
         <div className="flex flex-wrap items-center gap-2">
           <Input
             type="date"
+            data-tour="prep.date"
             value={planDate}
             onChange={(e) => setPlanDate(e.target.value)}
             className="w-44"
           />
           <Select
+            data-tour="prep.meal"
             value={mealPeriod}
             onChange={(e) => setMealPeriod(e.target.value)}
             className="w-36"
@@ -180,7 +182,7 @@ function PrepPlannerContent() {
             <option value="dinner">Dinner</option>
             <option value="breakfast">Breakfast</option>
           </Select>
-          <Button onClick={handleGenerate} disabled={generating}>
+          <Button onClick={handleGenerate} disabled={generating} data-tour="prep.submit">
             {generating ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -231,7 +233,7 @@ function PrepPlannerContent() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
+                    <tr className="border-b border-white/10 text-xs text-slate-400">
                       <th className="py-2 pr-2">Done</th>
                       <th className="py-2 pr-3">Menu Item</th>
                       <th className="py-2 pr-3">Predicted</th>
@@ -241,7 +243,7 @@ function PrepPlannerContent() {
                       <th className="py-2">Risk</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e2e8f0]">
+                  <tbody className="divide-y divide-white/10">
                     {(activePlan.preparation_plan_items || []).map((item) => (
                       <tr key={item.id}>
                         <td className="py-2.5 pr-2">
@@ -249,16 +251,16 @@ function PrepPlannerContent() {
                             type="checkbox"
                             checked={item.is_checked}
                             onChange={(e) => handleToggle(item.id, e.target.checked)}
-                            className="h-4 w-4 accent-[#1e1b4b] cursor-pointer"
+                            className="h-4 w-4 accent-[#2ecc71] cursor-pointer"
                           />
                         </td>
-                        <td className="py-2.5 pr-3 font-medium text-slate-900">
+                        <td className="py-2.5 pr-3 font-medium text-white">
                           {item.menu_items?.name || "Dish"}
                         </td>
-                        <td className="py-2.5 pr-3 tabular-nums text-xs">
+                        <td className="py-2.5 pr-3 tabular-nums text-xs text-slate-300">
                           {Math.round(item.predicted_demand_servings)}
                         </td>
-                        <td className="py-2.5 pr-3 font-bold text-[#1e1b4b] tabular-nums">
+                        <td className="py-2.5 pr-3 font-bold text-[#2ecc71] tabular-nums">
                           {item.recommended_prep_servings}
                         </td>
                         <td className="py-2.5 pr-3">
@@ -325,25 +327,25 @@ function PrepPlannerContent() {
             </CardHeader>
             <CardContent>
               {ingredientReqs.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-400">
                   Generate or refresh a plan to view live ingredient shortfalls against stock.
                 </p>
               ) : (
-                <div className="divide-y divide-[#e2e8f0]">
+                <div className="divide-y divide-white/10">
                   {ingredientReqs.map((req) => (
                     <div key={req.ingredient_id} className="py-2.5 text-xs flex justify-between">
                       <div>
-                        <div className="font-medium text-slate-900">{req.ingredient_name}</div>
-                        <div className="text-slate-500">
+                        <div className="font-medium text-white">{req.ingredient_name}</div>
+                        <div className="text-slate-400">
                           On hand: {req.available_quantity} {req.unit}
                         </div>
                       </div>
                       <div className="text-right tabular-nums">
-                        <div className="font-semibold">
+                        <div className="font-semibold text-white">
                           Need: {req.required_quantity} {req.unit}
                         </div>
                         {req.shortfall > 0 && (
-                          <div className="text-red-600 font-medium">
+                          <div className="text-red-400 font-medium">
                             Shortfall: {req.shortfall} {req.unit}
                           </div>
                         )}

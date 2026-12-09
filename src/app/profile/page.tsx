@@ -48,7 +48,7 @@ function ProfileContent() {
     <Card className="max-w-xl">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <User className="h-4 w-4 text-emerald-600" />
+          <User className="h-4 w-4 text-[#2ecc71]" />
           Personal Profile
         </CardTitle>
         <CardDescription>Manage your TrayTrack operator identity</CardDescription>
@@ -56,18 +56,18 @@ function ProfileContent() {
       <CardContent>
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">Email</label>
+            <label className="mb-1 block text-xs font-medium text-slate-300">Email</label>
             <Input value={email} disabled />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">Full Name</label>
+            <label className="mb-1 block text-xs font-medium text-slate-300">Full Name</label>
             <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">Phone</label>
+            <label className="mb-1 block text-xs font-medium text-slate-300">Phone</label>
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
-          {msg && <p className="text-xs text-emerald-700">{msg}</p>}
+          {msg && <p className="text-xs text-[#86efac]">{msg}</p>}
           <Button type="submit" disabled={saving}>
             <Save className="h-4 w-4" />
             {saving ? "Saving..." : "Save Profile"}

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDataChangedRefresh } from "@/lib/hooks/useRestaurantRealtime";
 import {
   Area,
   AreaChart,
@@ -10,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { AlertCircle, Loader2, Sparkles, TrendingUp } from "lucide-react";
+import { Loader2, Sparkles, TrendingUp } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
@@ -98,6 +99,8 @@ function ForecastingContent() {
     };
   }, [loadData]);
 
+  useDataChangedRefresh(loadData);
+
   async function handleGenerate() {
     if (!activeRestaurant) return;
     setGenerating(true);
@@ -159,6 +162,7 @@ function ForecastingContent() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Select
+            data-tour="forecast.horizon"
             value={String(horizonDays)}
             onChange={(e) => setHorizonDays(Number(e.target.value) as 7 | 14 | 30)}
             className="w-40"
@@ -167,7 +171,7 @@ function ForecastingContent() {
             <option value="14">Next 14 days</option>
             <option value="30">Next 30 days</option>
           </Select>
-          <Button onClick={handleGenerate} disabled={generating}>
+          <Button onClick={handleGenerate} disabled={generating} data-tour="forecast.submit">
             {generating ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -182,7 +186,7 @@ function ForecastingContent() {
           </Button>
         </div>
         {latest && (
-          <div className="flex items-center gap-2 text-xs text-slate-600">
+          <div className="flex items-center gap-2 text-xs text-slate-400">
             <Badge variant="outline">{latest.model_name}</Badge>
             <span>Training points: {latest.data_points_used}</span>
           </div>
@@ -201,18 +205,6 @@ function ForecastingContent() {
         />
       ) : (
         <>
-          {latest.insufficient_data && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <div>
-                <div className="font-semibold">Insufficient Historical Data Warning</div>
-                <p className="mt-0.5">
-                  Fewer than 14 unique service days were available in PostgreSQL. Predictions below carry wider uncertainty until more daily meal sales are logged.
-                </p>
-              </div>
-            </div>
-          )}
-
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="lg:col-span-8">
               <CardHeader>
@@ -224,10 +216,10 @@ function ForecastingContent() {
               <CardContent className="h-80">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={combinedChart}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
-                    <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                    <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                    <Tooltip contentStyle={{ backgroundColor: "#0c1410", borderColor: "rgba(46,204,113,0.35)", color: "#f8fafc" }} />
                     <Area
                       type="monotone"
                       dataKey="actual"
@@ -240,8 +232,8 @@ function ForecastingContent() {
                       type="monotone"
                       dataKey="predicted"
                       name="Predicted Servings"
-                      stroke="#1e1b4b"
-                      fill="#0ea5e9"
+                      stroke="#2ecc71"
+                      fill="#2ecc71"
                       fillOpacity={0.22}
                       strokeWidth={2}
                     />
@@ -253,30 +245,30 @@ function ForecastingContent() {
             <Card className="lg:col-span-4">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-emerald-600" />
+                  <Sparkles className="h-4 w-4 text-[#2ecc71]" />
                   Model Performance & AI Summary
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
-                    <div className="text-[11px] text-slate-500">Validation MAE</div>
-                    <div className="text-lg font-bold text-slate-900 tabular-nums">
+                  <div className="rounded-xl bg-white/[0.04] p-3 border border-white/10">
+                    <div className="text-[11px] text-slate-400">Validation MAE</div>
+                    <div className="text-lg font-bold text-white tabular-nums">
                       {latest.model_metrics?.mae !== undefined
                         ? `${latest.model_metrics.mae} srv`
                         : "N/A"}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f8fafc] p-3 border border-[#e2e8f0]">
-                    <div className="text-[11px] text-slate-500">Validation RMSE</div>
-                    <div className="text-lg font-bold text-slate-900 tabular-nums">
+                  <div className="rounded-xl bg-white/[0.04] p-3 border border-white/10">
+                    <div className="text-[11px] text-slate-400">Validation RMSE</div>
+                    <div className="text-lg font-bold text-white tabular-nums">
                       {latest.model_metrics?.rmse !== undefined
                         ? `${latest.model_metrics.rmse} srv`
                         : "N/A"}
                     </div>
                   </div>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-600 whitespace-pre-line">
+                <p className="text-xs leading-relaxed text-slate-300 whitespace-pre-line">
                   {latest.ai_summary || "No narrative summary generated."}
                 </p>
               </CardContent>
@@ -291,7 +283,7 @@ function ForecastingContent() {
               <CardContent className="overflow-x-auto max-h-96">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#e2e8f0] text-xs text-slate-500">
+                    <tr className="border-b border-white/10 text-xs text-slate-400">
                       <th className="py-2 pr-3">Date</th>
                       <th className="py-2 pr-3">Menu Item</th>
                       <th className="py-2 pr-3">Predicted Servings</th>
@@ -299,17 +291,17 @@ function ForecastingContent() {
                       <th className="py-2">Confidence</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e2e8f0]">
+                  <tbody className="divide-y divide-white/10">
                     {(latest.forecast_results || []).slice(0, 60).map((r) => (
                       <tr key={r.id}>
-                        <td className="py-2 pr-3 text-xs text-slate-600">{r.forecast_date}</td>
-                        <td className="py-2 pr-3 font-medium text-slate-900">
+                        <td className="py-2 pr-3 text-xs text-slate-400">{r.forecast_date}</td>
+                        <td className="py-2 pr-3 font-medium text-white">
                           {r.menu_items?.name || "Menu Item"}
                         </td>
-                        <td className="py-2 pr-3 font-semibold tabular-nums">
+                        <td className="py-2 pr-3 font-semibold text-white tabular-nums">
                           {Math.round(r.predicted_servings)}
                         </td>
-                        <td className="py-2 pr-3 text-xs text-slate-500 tabular-nums">
+                        <td className="py-2 pr-3 text-xs text-slate-400 tabular-nums">
                           {r.lower_bound_servings !== null
                             ? `${Math.round(r.lower_bound_servings)} – ${Math.round(r.upper_bound_servings || 0)}`
                             : "—"}
@@ -333,24 +325,24 @@ function ForecastingContent() {
                   Total ingredient demand over the {latest.horizon_days}-day forecast vs current stock
                 </CardDescription>
               </CardHeader>
-              <CardContent className="divide-y divide-[#e2e8f0] max-h-96 overflow-y-auto">
+              <CardContent className="divide-y divide-white/10 max-h-96 overflow-y-auto">
                 {ingredientReqs.length === 0 ? (
-                  <p className="text-xs text-slate-500">No linked ingredient recipes found.</p>
+                  <p className="text-xs text-slate-400">No linked ingredient recipes found.</p>
                 ) : (
                   ingredientReqs.map((row) => (
                     <div key={row.id} className="flex items-center justify-between py-2.5 text-xs">
                       <div>
-                        <div className="font-medium text-slate-900">{row.ingredient.name}</div>
-                        <div className="text-slate-500">
+                        <div className="font-medium text-white">{row.ingredient.name}</div>
+                        <div className="text-slate-400">
                           Stock: {row.prediction.availableStock} {row.ingredient.unit}
                         </div>
                       </div>
                       <div className="text-right tabular-nums">
-                        <div className="font-semibold text-[#1e1b4b]">
+                        <div className="font-semibold text-[#86efac]">
                           Req: {row.prediction.expectedUsage.toFixed(1)} {row.ingredient.unit}
                         </div>
                         {row.prediction.suggestedReplenishment > 0 && (
-                          <div className="text-amber-700">
+                          <div className="text-amber-400">
                             Order +{row.prediction.suggestedReplenishment.toFixed(1)}{" "}
                             {row.ingredient.unit}
                           </div>

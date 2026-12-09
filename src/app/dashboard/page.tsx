@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   RefreshCw,
 } from "lucide-react";
+import { AIBriefingCard } from "@/components/ai/AIBriefingCard";
 import { AppShell } from "@/components/layout/AppShell";
 import { useRestaurant } from "@/components/layout/RestaurantContext";
 import { Badge } from "@/components/ui/badge";
@@ -81,7 +82,13 @@ interface AnalyticsResponse {
   }>;
 }
 
-const PIE_COLORS = ["#1e1b4b", "#0ea5e9", "#38bdf8", "#64748b", "#d97706", "#0284c7"];
+const PIE_COLORS = ["#2ecc71", "#38bdf8", "#f59e0b", "#a78bfa", "#34d399", "#fb7185"];
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: "#0c1410",
+  borderColor: "rgba(46, 204, 113, 0.35)",
+  color: "#f8fafc",
+  borderRadius: "12px",
+};
 
 function OverviewContent() {
   const { activeRestaurant } = useRestaurant();
@@ -164,6 +171,8 @@ function OverviewContent() {
         </div>
       </div>
 
+      <AIBriefingCard />
+
       {loading && !data ? (
         <LoadingState />
       ) : error ? (
@@ -174,11 +183,11 @@ function OverviewContent() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Total Food Waste</div>
-                <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
+                <div className="text-xs font-medium text-slate-400">Total Food Waste</div>
+                <div className="mt-1.5 text-2xl font-bold text-white tabular-nums">
                   {formatNumber(data.kpis.totalWasteKg, 1)} kg
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">
+                <div className="mt-1 text-[11px] text-slate-400">
                   Last {data.windowDays} days
                 </div>
               </CardContent>
@@ -186,11 +195,11 @@ function OverviewContent() {
 
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Unserved Prep Rate</div>
-                <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
+                <div className="text-xs font-medium text-slate-400">Unserved Prep Rate</div>
+                <div className="mt-1.5 text-2xl font-bold text-white tabular-nums">
                   {data.kpis.wastePercentage}%
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">
+                <div className="mt-1 text-[11px] text-slate-400">
                   Prepared vs served gap
                 </div>
               </CardContent>
@@ -198,11 +207,11 @@ function OverviewContent() {
 
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Financial Loss</div>
-                <div className="mt-1.5 text-2xl font-bold text-red-700 tabular-nums">
+                <div className="text-xs font-medium text-slate-400">Financial Loss</div>
+                <div className="mt-1.5 text-2xl font-bold text-red-400 tabular-nums">
                   {formatCurrency(data.kpis.financialLoss, data.currency)}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">
+                <div className="mt-1 text-[11px] text-slate-400">
                   Recorded waste cost
                 </div>
               </CardContent>
@@ -210,11 +219,11 @@ function OverviewContent() {
 
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Meals Served</div>
-                <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
+                <div className="text-xs font-medium text-slate-400">Meals Served</div>
+                <div className="mt-1.5 text-2xl font-bold text-white tabular-nums">
                   {formatNumber(data.kpis.mealsServed, 0)}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">
+                <div className="mt-1 text-[11px] text-slate-400">
                   Rev: {formatCurrency(data.kpis.totalRevenue, data.currency)}
                 </div>
               </CardContent>
@@ -222,11 +231,11 @@ function OverviewContent() {
 
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Food Saved vs Target</div>
-                <div className="mt-1.5 text-2xl font-bold text-emerald-700 tabular-nums">
+                <div className="text-xs font-medium text-slate-400">Food Saved vs Target</div>
+                <div className="mt-1.5 text-2xl font-bold text-[#2ecc71] tabular-nums">
                   {formatNumber(data.kpis.foodSavedKg, 1)} kg
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">
+                <div className="mt-1 text-[11px] text-slate-400">
                   Est. {formatNumber(data.kpis.estimatedCo2eAvoidedKg, 1)} kg CO2e
                 </div>
               </CardContent>
@@ -234,11 +243,11 @@ function OverviewContent() {
 
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Inventory Health</div>
-                <div className="mt-1.5 text-2xl font-bold text-[#1e1b4b] tabular-nums">
+                <div className="text-xs font-medium text-slate-400">Inventory Health</div>
+                <div className="mt-1.5 text-2xl font-bold text-[#4ade80] tabular-nums">
                   {data.kpis.inventoryHealthPct}%
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">
+                <div className="mt-1 text-[11px] text-slate-400">
                   {data.kpis.totalTrackedIngredients} ingredients tracked
                 </div>
               </CardContent>
@@ -263,17 +272,17 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={data.charts.wasteTrend}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
-                      <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-                      <Tooltip />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                      <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                       <Area
                         type="monotone"
                         dataKey="wasteKg"
                         name="Waste (kg)"
-                        stroke="#1e1b4b"
-                        fill="#0ea5e9"
-                        fillOpacity={0.18}
+                        stroke="#f59e0b"
+                        fill="#f59e0b"
+                        fillOpacity={0.2}
                         strokeWidth={2}
                       />
                     </AreaChart>
@@ -308,7 +317,7 @@ function OverviewContent() {
                           <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     </PieChart>
                   </ResponsiveContainer>
                 )}
@@ -331,16 +340,16 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.charts.mostWastedDishes} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                      <XAxis type="number" tick={{ fontSize: 11, fill: "#64748b" }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" horizontal={false} />
+                      <XAxis type="number" tick={{ fontSize: 11, fill: "#94a3b8" }} />
                       <YAxis
                         type="category"
                         dataKey="name"
                         width={130}
-                        tick={{ fontSize: 11, fill: "#334155" }}
+                        tick={{ fontSize: 11, fill: "#cbd5e1" }}
                       />
-                      <Tooltip />
-                      <Bar dataKey="wasteKg" name="Waste (kg)" fill="#1e1b4b" radius={[0, 4, 4, 0]} />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                      <Bar dataKey="wasteKg" name="Waste (kg)" fill="#f59e0b" radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -363,12 +372,12 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.charts.actualDemand.slice(-14)}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
-                      <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-                      <Tooltip />
-                      <Bar dataKey="prepared" name="Prepared" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="served" name="Served" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                      <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                      <Bar dataKey="prepared" name="Prepared" fill="#64748b" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="served" name="Served" fill="#2ecc71" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -395,19 +404,19 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.charts.ingredientConsumption} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                      <XAxis type="number" tick={{ fontSize: 11, fill: "#64748b" }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" horizontal={false} />
+                      <XAxis type="number" tick={{ fontSize: 11, fill: "#94a3b8" }} />
                       <YAxis
                         type="category"
                         dataKey="name"
                         width={140}
-                        tick={{ fontSize: 11, fill: "#334155" }}
+                        tick={{ fontSize: 11, fill: "#cbd5e1" }}
                       />
-                      <Tooltip />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                       <Bar
                         dataKey="consumedQty"
                         name="Consumed Qty"
-                        fill="#0ea5e9"
+                        fill="#38bdf8"
                         radius={[0, 4, 4, 0]}
                       />
                     </BarChart>
@@ -432,17 +441,17 @@ function OverviewContent() {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={data.charts.predictedDemand}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
-                      <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-                      <Tooltip />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                      <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                       <Area
                         type="monotone"
                         dataKey="predictedServings"
                         name="Predicted Servings"
-                        stroke="#0284c7"
-                        fill="#0ea5e9"
-                        fillOpacity={0.2}
+                        stroke="#2ecc71"
+                        fill="#2ecc71"
+                        fillOpacity={0.22}
                         strokeWidth={2}
                       />
                     </AreaChart>
@@ -471,9 +480,9 @@ function OverviewContent() {
               </CardHeader>
               <CardContent>
                 {data.pendingRecommendations.length === 0 ? (
-                  <div className="flex items-center justify-between rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-4 text-xs text-slate-600">
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs text-slate-300">
                     <span className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      <CheckCircle2 className="h-4 w-4 text-[#2ecc71]" />
                       No pending recommendations right now. Generate new insights from AI Insights.
                     </span>
                     <Link href="/ai-insights">
@@ -483,7 +492,7 @@ function OverviewContent() {
                     </Link>
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#e2e8f0]">
+                  <div className="divide-y divide-white/10">
                     {data.pendingRecommendations.map((rec) => (
                       <div
                         key={rec.id}
@@ -491,17 +500,17 @@ function OverviewContent() {
                       >
                         <div className="space-y-0.5 max-w-xl">
                           <div className="flex items-center gap-2">
-                            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                            <span className="text-sm font-medium text-slate-900">
+                            <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                            <span className="text-sm font-medium text-white">
                               {rec.title}
                             </span>
                             <Badge variant={rec.priority === "critical" ? "danger" : "warning"}>
                               {rec.priority}
                             </Badge>
                           </div>
-                          <p className="text-xs text-slate-600">{rec.recommendation}</p>
+                          <p className="text-xs text-slate-300">{rec.recommendation}</p>
                         </div>
-                        <div className="text-right text-[11px] text-slate-500">
+                        <div className="text-right text-[11px] text-slate-400">
                           <div>{rec.estimated_impact}</div>
                           <div>{formatDateShort(rec.created_at)}</div>
                         </div>
@@ -526,20 +535,20 @@ function OverviewContent() {
               </CardHeader>
               <CardContent>
                 {!data.recentActivity || data.recentActivity.length === 0 ? (
-                  <p className="text-xs text-slate-500">No recent waste activity logged.</p>
+                  <p className="text-xs text-slate-400">No recent waste activity logged.</p>
                 ) : (
-                  <div className="divide-y divide-[#e2e8f0]">
+                  <div className="divide-y divide-white/10">
                     {data.recentActivity.map((act) => (
                       <div key={act.id} className="flex items-center justify-between py-2.5 text-xs">
                         <div>
-                          <div className="font-medium text-slate-900">{act.label}</div>
-                          <div className="text-slate-500">
+                          <div className="font-medium text-white">{act.label}</div>
+                          <div className="text-slate-400">
                             {act.type.replace(/_/g, " ")} • {formatDateShort(act.recordedAt)}
                           </div>
                         </div>
                         <div className="text-right tabular-nums">
-                          <div className="font-semibold text-slate-900">{act.quantityKg} kg</div>
-                          <div className="text-red-700">
+                          <div className="font-semibold text-white">{act.quantityKg} kg</div>
+                          <div className="text-red-400">
                             {formatCurrency(act.cost, data.currency)}
                           </div>
                         </div>
